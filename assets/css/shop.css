@@ -297,3 +297,7 @@
 .dz-loading { position: absolute; top: 14px; right: 16px; font-size: 12px; font-weight: 800; color: rgba(57, 58, 46, .75); }
 .dz-hint { z-index: 2; }
 @media (max-width: 640px) { .dz-sides { left: 12px; transform: none; } }
+.dz-photo { position: absolute; inset: 6% 4% 8%; width: 92%; height: 86%; object-fit: contain; touch-action: none; filter: drop-shadow(0 22px 22px rgba(60, 50, 35, .28)); }
+.dz-sides { left: 12px; transform: none; }
+.dz-photo { inset: 12% 6% 5%; width: 88%; height: 83%; }
+@media (max-width: 640px) { .dz-view button { padding: 6px 8px; } .dz-sides button { padding: 7px 10px; } }

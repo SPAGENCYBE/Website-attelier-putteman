@@ -23,7 +23,7 @@ export const SEED = {
       short: 'Zacht katoenen T-shirt, bedrukt met jouw tekst, naam of logo.',
       description: 'Kies maat en kleur, typ je tekst en wij zorgen voor een strakke bedrukking die wasbestendig is. Wil je liever je eigen logo of foto? Laad het op, wij maken het drukklaar.',
       price: 19.95,
-      images: ['assets/img/shop/tshirt.jpg', 'assets/img/shop/textiel.jpg'],
+      images: ['assets/img/shop/tshirt-mockup.jpg', 'assets/img/shop/tshirt.jpg', 'assets/img/shop/textiel.jpg'],
       active: true, stock: null, lead_time: '5 à 7 werkdagen', max_qty: 50,
       variants: [
         { name: 'Maat', values: sizes(2) },

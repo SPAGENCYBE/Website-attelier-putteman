@@ -38,6 +38,11 @@
   const TEMPLATES = {
     tshirt: {
       sides: { front: [182, 118, 136, 178], back: [172, 104, 156, 230] },
+      // fotorealistische mockup: zone = drukzone als fractie van de foto [x, y, b, h] (zelfde verhouding als hierboven)
+      photo: {
+        front: { src: '../img/mockup/tshirt-voor.webp', zone: [0.336, 0.157, 0.3406, 0.41] },
+        back: { src: '../img/mockup/tshirt-achter.webp', zone: [0.326, 0.114, 0.362, 0.484] },
+      },
       draw(side, [c]) {
         const s = seam(c);
         return `${defs(c)}<g filter="url(#apdDrop)">${body(TSHIRT, c)}</g>
@@ -190,11 +195,13 @@
 
     root.innerHTML = `<div class="dz-stage"><div class="dz-3d" hidden></div><svg class="dz-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Voorbeeld van je ontwerp"></svg>
         ${d.sides.length > 1 ? `<div class="dz-sides">${d.sides.map((x) => `<button type="button" data-side="${esc(x.id)}">${esc(x.label)}</button>`).join('')}</div>` : ''}
-        <div class="dz-view" hidden><button type="button" data-view="3d" class="on">3D</button><button type="button" data-view="2d">Vlak</button></div>
+        <canvas class="dz-photo" hidden></canvas>
+        <div class="dz-view" ${TEMPLATES[d.template].photo ? '' : 'hidden'}>${TEMPLATES[d.template].photo ? '<button type="button" data-view="photo" class="on">Foto</button>' : ''}${WEBGL ? `<button type="button" data-view="3d"${TEMPLATES[d.template].photo ? '' : ' class="on"'}>3D</button>` : ''}<button type="button" data-view="2d">Vlak</button></div>
         <div class="dz-loading" hidden>3D laden…</div>
         <div class="dz-hint">Sleep je tekst of afbeelding om ze te verplaatsen</div></div>
       <div class="dz-panel"></div>`;
-    const svg = root.querySelector('.dz-svg'), panel = root.querySelector('.dz-panel'), host3d = root.querySelector('.dz-3d');
+    const svg = root.querySelector('.dz-svg'), panel = root.querySelector('.dz-panel'), host3d = root.querySelector('.dz-3d'), photoCv = root.querySelector('.dz-photo');
+    const PH = TEMPLATES[d.template].photo || null;
     let view3d = null, mode = '2d', paintQueued = false;
 
     function drawStage() {
@@ -226,7 +233,88 @@
       }
       root.querySelectorAll('[data-side]').forEach((b) => b.classList.toggle('on', b.dataset.side === st.side));
       queuePaint();
+      queuePhoto();
     }
+
+    // ---------- fotorealistische weergave ----------
+    const photo = {}; // per kant: { img, w, h, gx, gy, gw, gh, k, hi }
+    let photoQueued = false, photoLoading = null;
+    const photoSide = () => (PH && PH[st.side] ? st.side : 'front');
+    function loadPhotos() {
+      if (photoLoading) return photoLoading;
+      photoLoading = Promise.all(Object.entries(PH).map(async ([id, cfg]) => {
+        const img = await loadImg(new URL(cfg.src, SCRIPT_URL).href), w = img.naturalWidth, h = img.naturalHeight;
+        // verplaatsingsveld uit de belichting (verzachte helderheid -> helling), zodat de bedrukking de plooien volgt
+        const gw = Math.round(w / 4), gh = Math.round(h / 4), sc = document.createElement('canvas'); sc.width = gw; sc.height = gh;
+        const sg = sc.getContext('2d'); sg.filter = 'blur(2px)'; sg.drawImage(img, 0, 0, gw, gh);
+        const sd = sg.getImageData(0, 0, gw, gh).data, L = new Float32Array(gw * gh);
+        for (let i = 0; i < gw * gh; i++) L[i] = (sd[i * 4] * 0.3 + sd[i * 4 + 1] * 0.59 + sd[i * 4 + 2] * 0.11) / 255;
+        const gx = new Float32Array(gw * gh), gy = new Float32Array(gw * gh); let mx = 1e-6;
+        for (let y = 1; y < gh - 1; y++) for (let x = 1; x < gw - 1; x++) { const i = y * gw + x; gx[i] = (L[i + 1] - L[i - 1]) / 2; gy[i] = (L[i + gw] - L[i - gw]) / 2; mx = Math.max(mx, Math.abs(gx[i]), Math.abs(gy[i])); }
+        // glanslichten apart, om donkere kleuren niet vlak te laten ogen
+        const fc = document.createElement('canvas'); fc.width = w; fc.height = h; const fg = fc.getContext('2d'); fg.drawImage(img, 0, 0);
+        const fd = fg.getImageData(0, 0, w, h), a = fd.data;
+        for (let i = 0; i < a.length; i += 4) { const l = (a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11) / 255, v = Math.max(0, (l - 0.86) / 0.14); a[i] = a[i + 1] = a[i + 2] = 255; a[i + 3] = Math.round(a[i + 3] * v); }
+        fg.putImageData(fd, 0, 0);
+        photo[id] = { img, w, h, gx, gy, gw, gh, k: 7 / mx, hi: fc, zone: cfg.zone };
+      }));
+      return photoLoading;
+    }
+    const zoneMap = (P, id) => { const [fx, fy, fw, fh] = P.zone, [x0, y0, w] = sideZone(id); const s = (fw * P.w) / w; return { s, ox: fx * P.w - x0 * s, oy: fy * P.h - y0 * s }; };
+    const work = { color: document.createElement('canvas'), design: document.createElement('canvas') };
+    function paintPhoto() {
+      photoQueued = false;
+      if (mode !== 'photo') return;
+      const id = photoSide(), P = photo[id]; if (!P) return;
+      const { w, h } = P, cv = photoCv;
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      for (const c of Object.values(work)) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      const col = colors()[0], g = cv.getContext('2d');
+      // 1. kleur in de vorm van het shirt
+      const cg = work.color.getContext('2d'); cg.globalCompositeOperation = 'source-over'; cg.clearRect(0, 0, w, h);
+      cg.fillStyle = col; cg.fillRect(0, 0, w, h); cg.globalCompositeOperation = 'destination-in'; cg.drawImage(P.img, 0, 0);
+      // 2. ontwerp in de drukzone, dan vervormen volgens de plooien
+      const dg = work.design.getContext('2d'); dg.setTransform(1, 0, 0, 1, 0, 0); dg.clearRect(0, 0, w, h);
+      const m = zoneMap(P, id); dg.setTransform(m.s, 0, 0, m.s, m.ox, m.oy);
+      drawDesign(dg, sideZone(id), st.design.sides[id], () => queuePhoto());
+      dg.setTransform(1, 0, 0, 1, 0, 0);
+      const [fx, fy, fw, fh] = P.zone, M = 10, bx = Math.max(0, Math.floor(fx * w) - M), by = Math.max(0, Math.floor(fy * h) - M);
+      const bw = Math.min(w - bx, Math.ceil(fw * w) + 2 * M), bh = Math.min(h - by, Math.ceil(fh * h) + 2 * M);
+      if (bw > 0 && bh > 0 && st.design.sides[id]) {
+        const src = dg.getImageData(bx, by, bw, bh), out = dg.createImageData(bw, bh), sa = src.data, oa = out.data;
+        for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+          const gxp = Math.min(P.gw - 1, ((bx + x) / 4) | 0), gyp = Math.min(P.gh - 1, ((by + y) / 4) | 0), gi = gyp * P.gw + gxp;
+          const sx = Math.min(bw - 1, Math.max(0, Math.round(x - P.gx[gi] * P.k))), sy = Math.min(bh - 1, Math.max(0, Math.round(y - P.gy[gi] * P.k)));
+          const si = (sy * bw + sx) * 4, oi = (y * bw + x) * 4;
+          oa[oi] = sa[si]; oa[oi + 1] = sa[si + 1]; oa[oi + 2] = sa[si + 2]; oa[oi + 3] = sa[si + 3];
+        }
+        dg.putImageData(out, bx, by);
+      }
+      // 3. samenstellen: kleur + ontwerp, belichting van de foto erover (vermenigvuldigen), glanslichten
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, w, h);
+      g.drawImage(work.color, 0, 0);
+      g.globalCompositeOperation = 'source-atop'; g.drawImage(work.design, 0, 0);
+      g.globalCompositeOperation = 'multiply'; g.drawImage(P.img, 0, 0);
+      const dark = !light(col);
+      if (dark) { g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.22; g.drawImage(P.hi, 0, 0); g.globalAlpha = 1; }
+      g.globalCompositeOperation = 'source-over';
+    }
+    function queuePhoto() { if (mode === 'photo' && !photoQueued) { photoQueued = true; requestAnimationFrame(paintPhoto); } }
+    // slepen op de foto
+    const photoPt = (e) => {
+      const id = photoSide(), P = photo[id]; if (!P) return null;
+      const r = photoCv.getBoundingClientRect(), sc = Math.min(r.width / P.w, r.height / P.h);
+      const px = (e.clientX - r.left - (r.width - P.w * sc) / 2) / sc, py = (e.clientY - r.top - (r.height - P.h * sc) / 2) / sc;
+      const m = zoneMap(P, id); return { side: id, x: (px - m.ox) / m.s, y: (py - m.oy) / m.s };
+    };
+    let photoDrag = false;
+    photoCv.addEventListener('pointerdown', (e) => { const h = photoPt(e); if (h && onPointer('down', h)) { photoDrag = true; photoCv.setPointerCapture(e.pointerId); e.preventDefault(); } });
+    photoCv.addEventListener('pointermove', (e) => {
+      const h = photoPt(e); if (!h) return;
+      if (photoDrag) onPointer('move', h); else if (e.pointerType === 'mouse') photoCv.style.cursor = onPointer('hover', h) ? 'grab' : 'auto';
+    });
+    const photoUp = () => { if (photoDrag) { photoDrag = false; onPointer('up'); } };
+    photoCv.addEventListener('pointerup', photoUp); photoCv.addEventListener('pointercancel', photoUp);
 
     // ---------- 3D ----------
     const canv = {};
@@ -290,10 +378,13 @@
     }
     function setMode(m) {
       mode = m;
-      host3d.hidden = m !== '3d'; svg.style.display = m === '3d' ? 'none' : '';
+      if (m === '3d' && !view3d) { start3D(); return; }
+      if (m === 'photo') loadPhotos().then(() => queuePhoto()).catch((e) => { console.error('foto', e); setMode(WEBGL ? '3d' : '2d'); });
+      host3d.hidden = m !== '3d'; photoCv.hidden = m !== 'photo'; svg.style.display = m === '2d' ? '' : 'none';
       root.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === m));
       root.querySelector('.dz-hint').textContent = m === '3d' ? 'Sleep om te draaien · sleep je tekst of logo om het te verplaatsen' : 'Sleep je tekst of afbeelding om ze te verplaatsen';
       if (m === '3d') queuePaint();
+      if (m === 'photo') queuePhoto();
     }
     async function start3D() {
       if (!WEBGL) return;
@@ -421,7 +512,7 @@
 
     Promise.all(FONTS.map((f) => loadFont(f.id))).then(drawStage);
     drawPanel(); drawStage();
-    start3D();
+    if (PH) setMode('photo'); else start3D();
     return {
       refresh() { // kleur van het artikel gewijzigd
         for (const sd of Object.values(st.design.sides)) if (sd.text && sd.text.auto) sd.text.color = autoInk();
