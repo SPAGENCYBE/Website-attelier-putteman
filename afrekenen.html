@@ -16,27 +16,27 @@
   <meta property="og:site_name" content="Atelier Putteman">
   <meta property="og:title" content="Afrekenen | Atelier Putteman">
   <meta property="og:description" content="Rond je bestelling bij Atelier Putteman veilig af.">
-  <meta property="og:image" content="https://www.atelier-putteman.be/assets/img/shop/hoodie.jpg">
+  <meta property="og:image" content="https://www.atelier-putteman.be/assets/img/shop/tshirt-mockup.jpg">
   <link rel="stylesheet" href="assets/css/fonts.css">
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/shop.css">
 </head>
 <body>
   <div class="grain"></div>
-  <div class="topbar">Uniek gemaakt • Perfect afgewerkt • Kwaliteit op maat</div>
+  <div class="topbar">Ontwerp het zelf • Gratis verzending vanaf € 60 • Afhalen in Wieze</div>
   <header>
     <nav class="container">
-      <a href="index.html" class="brand" aria-label="Atelier Putteman home">
+      <a href="index.html" class="brand" aria-label="Atelier Putteman webshop">
         <img class="brand-logo" src="assets/img/logo-atelier-putteman.png" alt="Atelier Putteman logo">
       </a>
       <div class="menu">
-        <a href="index.html#diensten">Diensten</a>
-        <a href="index.html#portfolio">Portfolio</a>
-        <a href="winkel.html" class="active" aria-current="page">Webshop</a>
+        <a href="index.html#producten" class="active" aria-current="page">Producten</a>
+        <a href="index.html#hoe">Hoe werkt het</a>
+        <a href="index.html#vragen">Vragen</a>
         <a href="index.html#contact">Contact</a>
       </div>
       <div class="nav-tools">
-        <a class="m-shop" href="winkel.html">Webshop</a>
+        <a class="m-shop" href="index.html#producten">Producten</a>
         <a class="icon-btn" href="account.html" aria-label="Mijn account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></a>
         <button class="icon-btn" type="button" data-open-cart aria-label="Winkelmand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><span class="cart-count" hidden>0</span></button>
       </div>
@@ -46,7 +46,7 @@
     <div class="container">
       <h1>Afrekenen<span class="accent">.</span></h1>
       <p class="lead">Nog even je gegevens, dan betaal je veilig via Mollie.</p>
-      <div id="empty" class="panel" hidden><p>Je winkelmand is leeg.</p><p style="margin-top:14px"><a class="btn" href="winkel.html">Naar de webshop</a></p></div>
+      <div id="empty" class="panel" hidden><p>Je winkelmand is leeg.</p><p style="margin-top:14px"><a class="btn" href="index.html#producten">Naar de webshop</a></p></div>
       <form class="co-grid" id="co" novalidate hidden>
         <div>
           <div class="login-hint" id="loginHint">Heb je al een account? <a href="account.html?terug=afrekenen">Log in</a> en je gegevens staan meteen klaar. Bestellen zonder account kan ook.</div>
@@ -97,7 +97,7 @@
   <footer>
     <div class="container footer-inner">
       <span>© <span id="year">2026</span> Atelier Putteman · een handelsnaam van CS Group CommV · BE 1045.487.873</span>
-      <span><a href="winkel.html">Webshop</a> · <a href="algemene-voorwaarden.html">Algemene voorwaarden</a> · <a href="privacyverklaring.html">Privacy</a> · <a href="mailto:info@atelier-putteman.be">info@atelier-putteman.be</a></span>
+      <span><a href="index.html#producten">Producten</a> · <a href="algemene-voorwaarden.html">Algemene voorwaarden</a> · <a href="privacyverklaring.html">Privacy</a> · <a href="mailto:info@atelier-putteman.be">info@atelier-putteman.be</a></span>
     </div>
   </footer>
   <script src="assets/js/demo-catalog.js"></script>
@@ -142,7 +142,7 @@
         $('#shipOpts').innerHTML = quote.shipping_options.map((o) => `<label class="radio-card"><input type="radio" name="ship" value="${o.id}" ${o.id === t.shipping_id ? 'checked' : ''}><span><b>${S.esc(o.label)}</b>${o.id === 'pickup' ? '<br><small class="muted">We laten je weten wanneer je bestelling klaarligt.</small>' : ''}</span><b>${o.incl ? S.eur(o.incl) : 'gratis'}</b></label>`).join('');
         document.querySelectorAll('input[name=ship]').forEach((r) => (r.onchange = () => { shipping = r.value; S.store.set('ap-ship', shipping); load(); }));
       } catch (e) {
-        $('#err').innerHTML = `${S.esc(e.message)} <a class="accent" href="winkel.html#winkelmand">Winkelmand aanpassen</a>`;
+        $('#err').innerHTML = `${S.esc(e.message)} <a class="accent" href="index.html#winkelmand">Winkelmand aanpassen</a>`;
         $('#pay').disabled = true;
       }
     }

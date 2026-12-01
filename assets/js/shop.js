@@ -348,7 +348,7 @@
               <div style="margin-top:6px"><button class="link-btn edit">Aanpassen</button> &nbsp; <button class="link-btn del">Verwijderen</button></div></div>
             <div class="r"><strong>${eur(l.unit_incl * l.qty)}</strong>
               <div class="qty"><button data-d="-1" aria-label="Minder">−</button><input value="${l.qty}" aria-label="Aantal" inputmode="numeric"><button data-d="1" aria-label="Meer">+</button></div></div>
-          </div>`).join('') : '<p class="empty" style="padding:40px 0">Je winkelmand is nog leeg.<br><br><a class="btn secondary" href="winkel.html">Naar de webshop</a></p>'}</div>
+          </div>`).join('') : '<p class="empty" style="padding:40px 0">Je winkelmand is nog leeg.<br><br><a class="btn secondary" href="index.html#producten">Naar de webshop</a></p>'}</div>
         ${c.length ? `<div class="cart-foot">
           ${free ? `<div class="ship-bar">${sub >= free ? '✓ Je bestelling wordt gratis verzonden' : `Nog ${eur(free - sub)} tot gratis verzending`}<div class="track"><i style="width:${Math.min(100, (sub / free) * 100)}%"></i></div></div>` : ''}
           <div class="sum-row"><span>Subtotaal</span><strong>${eur(sub)}</strong></div>

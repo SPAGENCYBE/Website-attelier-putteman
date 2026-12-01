@@ -16,27 +16,27 @@
   <meta property="og:site_name" content="Atelier Putteman">
   <meta property="og:title" content="Mijn account | Atelier Putteman">
   <meta property="og:description" content="Je bestellingen, facturen en gegevens bij Atelier Putteman.">
-  <meta property="og:image" content="https://www.atelier-putteman.be/assets/img/shop/hoodie.jpg">
+  <meta property="og:image" content="https://www.atelier-putteman.be/assets/img/shop/tshirt-mockup.jpg">
   <link rel="stylesheet" href="assets/css/fonts.css">
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/shop.css">
 </head>
 <body>
   <div class="grain"></div>
-  <div class="topbar">Uniek gemaakt • Perfect afgewerkt • Kwaliteit op maat</div>
+  <div class="topbar">Ontwerp het zelf • Gratis verzending vanaf € 60 • Afhalen in Wieze</div>
   <header>
     <nav class="container">
-      <a href="index.html" class="brand" aria-label="Atelier Putteman home">
+      <a href="index.html" class="brand" aria-label="Atelier Putteman webshop">
         <img class="brand-logo" src="assets/img/logo-atelier-putteman.png" alt="Atelier Putteman logo">
       </a>
       <div class="menu">
-        <a href="index.html#diensten">Diensten</a>
-        <a href="index.html#portfolio">Portfolio</a>
-        <a href="winkel.html">Webshop</a>
+        <a href="index.html#producten">Producten</a>
+        <a href="index.html#hoe">Hoe werkt het</a>
+        <a href="index.html#vragen">Vragen</a>
         <a href="index.html#contact">Contact</a>
       </div>
       <div class="nav-tools">
-        <a class="m-shop" href="winkel.html">Webshop</a>
+        <a class="m-shop" href="index.html#producten">Producten</a>
         <a class="icon-btn" href="account.html" aria-label="Mijn account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></a>
         <button class="icon-btn" type="button" data-open-cart aria-label="Winkelmand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><span class="cart-count" hidden>0</span></button>
       </div>
@@ -81,7 +81,7 @@
   <footer>
     <div class="container footer-inner">
       <span>© <span id="year">2026</span> Atelier Putteman · een handelsnaam van CS Group CommV · BE 1045.487.873</span>
-      <span><a href="winkel.html">Webshop</a> · <a href="algemene-voorwaarden.html">Algemene voorwaarden</a> · <a href="privacyverklaring.html">Privacy</a> · <a href="mailto:info@atelier-putteman.be">info@atelier-putteman.be</a></span>
+      <span><a href="index.html#producten">Producten</a> · <a href="algemene-voorwaarden.html">Algemene voorwaarden</a> · <a href="privacyverklaring.html">Privacy</a> · <a href="mailto:info@atelier-putteman.be">info@atelier-putteman.be</a></span>
     </div>
   </footer>
   <script src="assets/js/demo-catalog.js"></script>
@@ -148,7 +148,7 @@
             ${o.tracking_url ? `<a class="btn secondary small-btn" target="_blank" rel="noopener" href="${S.esc(o.tracking_url)}">Volg pakket</a>` : ''}
             <a class="btn secondary small-btn" target="_blank" href="${S.API}/api/order/${encodeURIComponent(o.id)}/invoice?t=${encodeURIComponent(o.token)}">${o.invoice_no ? 'Factuur ' + S.esc(o.invoice_no) : 'Bestelbevestiging'}</a>
             <button class="btn small-btn" data-re="${i}">Opnieuw bestellen</button></div></div>`).join('')
-          : '<div class="panel"><p>Je hebt nog geen bestellingen.</p><p style="margin-top:14px"><a class="btn" href="winkel.html">Naar de webshop</a></p></div>';
+          : '<div class="panel"><p>Je hebt nog geen bestellingen.</p><p style="margin-top:14px"><a class="btn" href="index.html#producten">Naar de webshop</a></p></div>';
         document.querySelectorAll('[data-re]').forEach((b) => (b.onclick = async () => {
           const cat = await S.catalog(); const o = orders[+b.dataset.re]; const c = S.cart(); let n = 0;
           for (const l of o.lines) {
