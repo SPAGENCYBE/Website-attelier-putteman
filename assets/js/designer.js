@@ -57,6 +57,10 @@
     },
     hoodie: {
       sides: { front: [190, 198, 120, 126], back: [168, 168, 164, 200] },
+      photo: {
+        front: { src: '../img/mockup/hoodie-voor.webp', zone: [0.317, 0.385, 0.3327, 0.2551] },
+        back: { src: '../img/mockup/hoodie-achter.webp', zone: [0.2989, 0.3429, 0.4059, 0.3829] },
+      },
       draw(side, [c]) {
         const s = seam(c), dk = shade(c, -0.28);
         const hoodFront = `<path d="M184 82 Q182 18 250 14 Q318 18 316 82 Q290 118 250 120 Q210 118 184 82 Z" fill="${shade(c, -0.08)}"/>
@@ -74,17 +78,17 @@
       },
     },
     mok: {
-      sides: { front: [158, 150, 176, 220] },
+      // rondom-afdruk: één strook (verhouding 2:1) rond de mok, het oor zit in de naad
+      sides: { front: [25, 140, 450, 225] },
       draw(side, [c]) {
-        const s = shade(c, -0.18);
-        return `${defs(c)}<g filter="url(#apdDrop)">
-          <path d="M352 170 C452 166 452 352 352 346" stroke="${c}" stroke-width="30" fill="none"/>
-          <path d="M352 170 C452 166 452 352 352 346" stroke="url(#apdShade)" stroke-width="30" fill="none"/>
-          <path d="M128 112 L372 112 L366 408 Q250 432 134 408 Z" fill="${c}"/>
-          <path d="M128 112 L372 112 L366 408 Q250 432 134 408 Z" fill="url(#apdShade)"/></g>
-          <ellipse cx="250" cy="112" rx="122" ry="24" fill="${s}"/>
-          <ellipse cx="250" cy="116" rx="110" ry="17" fill="${shade(c, -0.32)}"/>
-          <path d="M134 408 Q250 432 366 408" stroke="${s}" stroke-width="3" fill="none"/>`;
+        const s = shade(c, light(c) ? -0.16 : 0.2);
+        return `${defs(c)}<g filter="url(#apdDrop)"><rect x="15" y="128" width="470" height="249" rx="16" fill="${c}"/></g>
+          <path d="M15 252 H8 M485 252 H492" stroke="${s}" stroke-width="3"/>
+          <text x="250" y="400" text-anchor="middle" font-family="Inter" font-size="13" font-weight="700" fill="#393a2e" opacity=".6">uitgerolde mok — het oor zit aan de linker- en rechterrand</text>
+          <path d="M175 128 V377 M325 128 V377" stroke="${s}" stroke-width="1" stroke-dasharray="3 6" opacity=".5"/>`;
+      },
+      photo: {
+        front: { mug: true, light: '../img/mockup/mok-licht.webp', mask: '../img/mockup/mok-masker.png', drop: '../img/mockup/mok-schaduw.webp', ...{"size":[1140,447],"views":[{"win":[0.0,0.5226116449971735],"mesh":[[129.45,39.0],[140.27,73.27],[389.67,69.21],[403.2,39.0],[129.0,151.18],[135.49,168.23],[397.05,173.39],[403.67,152.51],[129.44,276.49],[147.32,289.83],[382.13,291.77],[403.22,272.94],[132.3,365.51],[136.67,408.33],[394.18,405.18],[402.44,366.41]]},{"win":[0.23883550028264555,0.5226116449971735],"mesh":[[430.78,39.0],[441.61,73.27],[691.02,69.21],[705.33,41.5],[430.33,151.18],[436.83,168.23],[698.4,173.39],[705.01,152.51],[430.78,276.49],[448.65,289.83],[683.47,291.77],[704.57,272.94],[433.63,365.51],[438.0,408.33],[695.53,405.18],[703.79,366.41]]},{"win":[0.47738835500282645,0.5226116449971735],"mesh":[[727.34,37.2],[738.16,71.53],[987.47,69.01],[1000.92,43.22],[726.89,149.34],[733.38,166.43],[994.85,173.19],[1001.46,152.36],[727.33,274.63],[745.2,288.07],[979.93,291.46],[1001.01,268.05],[728.25,360.69],[732.99,409.16],[991.98,404.9],[999.88,364.75]]}]} },
       },
     },
     draagtas: {
@@ -170,7 +174,7 @@
     g.restore();
   }
 
-  const MUG = { r: 122, circ: 2 * Math.PI * 122, top: 112, height: 296 };
+  const MUG = { r: 82, circ: 515, top: 140, height: 225 }; // 3D: zone (450 breed) beslaat 87% van de omtrek, naad achteraan bij het oor
   const WEBGL = (() => { try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch { return false; } })();
 
   /**
@@ -227,9 +231,14 @@
       svg.innerHTML = inner;
       // tekst die breder is dan de drukzone automatisch verkleinen
       const t = svg.querySelector('text[data-el="text"]');
-      if (t && s.text) {
-        const bw = t.getBBox().width;
-        if (bw > w * 0.98 && bw > 0) { s.text.size = Math.max(0.04, (s.text.size * w * 0.96) / bw); t.setAttribute('font-size', s.text.size * w); syncSize(); }
+      if (s.text && s.text.value) {
+        const f = FONTS.find((x) => x.id === s.text.font) || FONTS[0], mc = (drawStage.mc = drawStage.mc || document.createElement('canvas').getContext('2d'));
+        mc.font = `${f.weight} ${s.text.size * w}px "${f.id}"`;
+        const bw = mc.measureText(s.text.value).width, bh = s.text.size * w;
+        let k = 1;
+        if (bw > w * 0.96) k = Math.min(k, (w * 0.94) / bw);
+        if (bh > h * 0.9) k = Math.min(k, (h * 0.85) / bh);
+        if (k < 1) { s.text.size = Math.max(0.03, s.text.size * k); if (t) t.setAttribute('font-size', s.text.size * w); syncSize(); }
       }
       root.querySelectorAll('[data-side]').forEach((b) => b.classList.toggle('on', b.dataset.side === st.side));
       queuePaint();
@@ -243,6 +252,7 @@
     function loadPhotos() {
       if (photoLoading) return photoLoading;
       photoLoading = Promise.all(Object.entries(PH).map(async ([id, cfg]) => {
+        if (cfg.mug) { photo[id] = await loadMug(cfg); return; }
         const img = await loadImg(new URL(cfg.src, SCRIPT_URL).href), w = img.naturalWidth, h = img.naturalHeight;
         // verplaatsingsveld uit de belichting (verzachte helderheid -> helling), zodat de bedrukking de plooien volgt
         const gw = Math.round(w / 4), gh = Math.round(h / 4), sc = document.createElement('canvas'); sc.width = gw; sc.height = gh;
@@ -260,12 +270,82 @@
       }));
       return photoLoading;
     }
+    // ---- mok: drie aanzichten, per pixel samengesteld (kleur, ontwerp, schaduw = lineair doordrukken, glans = bleken)
+    async function loadMug(cfg) {
+      const abs = (u) => new URL(u, SCRIPT_URL).href;
+      const [li, mi, dr] = await Promise.all([loadImg(abs(cfg.light)), loadImg(abs(cfg.mask)), loadImg(abs(cfg.drop))]);
+      const [w, h] = cfg.size, read = (im) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
+      const L = read(li), M = read(mi), n = w * h;
+      const S = new Float32Array(n), Hh = new Float32Array(n), A = new Float32Array(n), B = new Float32Array(n), Hd = new Float32Array(n);
+      for (let i = 0; i < n; i++) { S[i] = L[i * 4] / 255; Hh[i] = L[i * 4 + 1] / 255; A[i] = L[i * 4 + 2] / 255; B[i] = M[i * 4] / 255; Hd[i] = M[i * 4 + 1] / 255; }
+      // opzoektabel: welk punt van de strook valt op welke pixel (Bézier-raster per aanzicht)
+      const lu = new Float32Array(n).fill(-1), lv = new Float32Array(n);
+      const bern = (t) => [(1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3];
+      const N = 24;
+      for (const vw of cfg.views) {
+        const P = vw.mesh, grid = [];
+        for (let gi = 0; gi <= N; gi++) for (let gj = 0; gj <= N; gj++) {
+          const v = gi / N, u = gj / N, bv = bern(v), bu = bern(u); let x = 0, y = 0;
+          for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const k = bv[i] * bu[j]; x += P[i * 4 + j][0] * k; y += P[i * 4 + j][1] * k; }
+          grid.push([x, y, vw.win[0] + u * vw.win[1], v]);
+        }
+        const tri = (a, b, c) => {
+          const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]))), x1 = Math.min(w - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
+          const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1]))), y1 = Math.min(h - 1, Math.ceil(Math.max(a[1], b[1], c[1])));
+          const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); if (!d) return;
+          for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+            const px = x + 0.5, py = y + 0.5;
+            const l1 = ((b[1] - c[1]) * (px - c[0]) + (c[0] - b[0]) * (py - c[1])) / d, l2 = ((c[1] - a[1]) * (px - c[0]) + (a[0] - c[0]) * (py - c[1])) / d, l3 = 1 - l1 - l2;
+            if (l1 < -0.002 || l2 < -0.002 || l3 < -0.002) continue;
+            const i = y * w + x; lu[i] = l1 * a[2] + l2 * b[2] + l3 * c[2]; lv[i] = l1 * a[3] + l2 * b[3] + l3 * c[3];
+          }
+        };
+        for (let gi = 0; gi < N; gi++) for (let gj = 0; gj < N; gj++) {
+          const p00 = grid[gi * (N + 1) + gj], p01 = grid[gi * (N + 1) + gj + 1], p10 = grid[(gi + 1) * (N + 1) + gj], p11 = grid[(gi + 1) * (N + 1) + gj + 1];
+          tri(p00, p01, p11); tri(p00, p11, p10);
+        }
+      }
+      for (let i = 0; i < n; i++) if (B[i] < 0.5) lu[i] = -1; // ontwerp alleen op de mok zelf
+      const out = document.createElement('canvas'); out.width = w; out.height = h;
+      return { mug: true, w, h, S, Hh, A, B, Hd, lu, lv, drop: dr, out, img: out };
+    }
+    const strip = document.createElement('canvas');
+    function paintMug(P, id) {
+      const { w, h } = P, cv = photoCv; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      const [x0, y0, zw, zh] = sideZone(id), SW = 1200, SH = Math.round(SW * zh / zw);
+      if (strip.width !== SW || strip.height !== SH) { strip.width = SW; strip.height = SH; }
+      const sg = strip.getContext('2d'); sg.setTransform(1, 0, 0, 1, 0, 0); sg.clearRect(0, 0, SW, SH);
+      const k = SW / zw; sg.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
+      drawDesign(sg, [x0, y0, zw, zh], st.design.sides[id], () => queuePhoto());
+      sg.setTransform(1, 0, 0, 1, 0, 0);
+      const sd = sg.getImageData(0, 0, SW, SH).data;
+      const [cr, cgc, cb] = hex2rgb(colors()[0]).map((v) => v / 255);
+      const og = P.out.getContext('2d'), img = og.createImageData(w, h), o = img.data;
+      const { S, Hh, A, B, Hd, lu, lv } = P;
+      for (let i = 0, n = w * h; i < n; i++) {
+        const a = Math.max(B[i], Hd[i]); if (a <= 0) continue;
+        const sa = A[i], s1 = (S[i] - 1) * sa, hh = Hh[i] * sa;
+        let r = cr + s1, g = cgc + s1, b = cb + s1; r = r < 0 ? 0 : r; g = g < 0 ? 0 : g; b = b < 0 ? 0 : b;
+        r = 1 - (1 - r) * (1 - hh); g = 1 - (1 - g) * (1 - hh); b = 1 - (1 - b) * (1 - hh);
+        if (lu[i] >= 0) {
+          const sx = Math.min(SW - 1, (lu[i] * SW) | 0), sy = Math.min(SH - 1, (lv[i] * SH) | 0), si = (sy * SW + sx) * 4, da = sd[si + 3] / 255;
+          if (da > 0) { r += (sd[si] / 255 - r) * da; g += (sd[si + 1] / 255 - g) * da; b += (sd[si + 2] / 255 - b) * da; }
+        }
+        r += s1; g += s1; b += s1; r = r < 0 ? 0 : r; g = g < 0 ? 0 : g; b = b < 0 ? 0 : b;
+        const h2 = hh * 0.41; r = 1 - (1 - r) * (1 - h2); g = 1 - (1 - g) * (1 - h2); b = 1 - (1 - b) * (1 - h2);
+        const j = i * 4; o[j] = r * 255; o[j + 1] = g * 255; o[j + 2] = b * 255; o[j + 3] = a * 255;
+      }
+      og.putImageData(img, 0, 0);
+      const g = cv.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h);
+      g.drawImage(P.drop, 0, 0, w, h); g.drawImage(P.out, 0, 0);
+    }
     const zoneMap = (P, id) => { const [fx, fy, fw, fh] = P.zone, [x0, y0, w] = sideZone(id); const s = (fw * P.w) / w; return { s, ox: fx * P.w - x0 * s, oy: fy * P.h - y0 * s }; };
     const work = { color: document.createElement('canvas'), design: document.createElement('canvas') };
     function paintPhoto() {
       photoQueued = false;
       if (mode !== 'photo') return;
       const id = photoSide(), P = photo[id]; if (!P) return;
+      if (P.mug) { paintMug(P, id); return; }
       const { w, h } = P, cv = photoCv;
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       for (const c of Object.values(work)) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
@@ -305,6 +385,11 @@
       const id = photoSide(), P = photo[id]; if (!P) return null;
       const r = photoCv.getBoundingClientRect(), sc = Math.min(r.width / P.w, r.height / P.h);
       const px = (e.clientX - r.left - (r.width - P.w * sc) / 2) / sc, py = (e.clientY - r.top - (r.height - P.h * sc) / 2) / sc;
+      if (P.mug) {
+        const ix = Math.round(px), iy = Math.round(py); if (ix < 0 || iy < 0 || ix >= P.w || iy >= P.h) return null;
+        const i = iy * P.w + ix; if (P.lu[i] < 0) return null;
+        const [x0, y0, zw, zh] = sideZone(id); return { side: id, x: x0 + P.lu[i] * zw, y: y0 + P.lv[i] * zh };
+      }
       const m = zoneMap(P, id); return { side: id, x: (px - m.ox) / m.s, y: (py - m.oy) / m.s };
     };
     let photoDrag = false;
@@ -381,6 +466,7 @@
       if (m === '3d' && !view3d) { start3D(); return; }
       if (m === 'photo') loadPhotos().then(() => queuePhoto()).catch((e) => { console.error('foto', e); setMode(WEBGL ? '3d' : '2d'); });
       host3d.hidden = m !== '3d'; photoCv.hidden = m !== 'photo'; svg.style.display = m === '2d' ? '' : 'none';
+      root.querySelector('.dz-stage').classList.toggle('wide', m === 'photo' && d.template === 'mok');
       root.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === m));
       root.querySelector('.dz-hint').textContent = m === '3d' ? 'Sleep om te draaien · sleep je tekst of logo om het te verplaatsen' : 'Sleep je tekst of afbeelding om ze te verplaatsen';
       if (m === '3d') queuePaint();
@@ -426,7 +512,7 @@
           <input type="text" id="dzText" maxlength="${tf.max}" placeholder="${esc(tf.help || 'Typ hier je tekst')}" value="${esc(s.text ? s.text.value : '')}" autocomplete="off">
           <div class="dz-fonts">${FONTS.map((f) => `<button type="button" class="opt dz-font" data-font="${esc(f.id)}" style="font-family:'${esc(f.id)}';font-weight:${f.weight}">${esc(f.label)}</button>`).join('')}</div>
           <div class="dz-row"><div class="dz-inks">${INK.map((c) => `<button type="button" class="dz-ink" data-ink="${c}" style="background:${c}" aria-label="Tekstkleur ${c}"></button>`).join('')}</div>
-            <label class="dz-range">Grootte <input type="range" id="dzSize" min="4" max="50" value="${Math.round((s.text ? s.text.size : 0.16) * 100)}"></label></div></div>` : ''}
+            <label class="dz-range">Grootte <input type="range" id="dzSize" min="3" max="50" value="${Math.round((s.text ? s.text.size : 0.16) * 100)}"></label></div></div>` : ''}
         ${imf ? `<div class="dz-block"><div class="opt-label"><span>${esc(imf.label)}${imf.required ? ' *' : ''}${extra(imf)}</span>${s.image ? '<button type="button" class="link-btn" id="dzImgRm">Verwijderen</button>' : ''}</div>
           ${s.image ? `<label class="dz-range">Grootte <input type="range" id="dzScale" min="10" max="100" value="${Math.round(s.image.scale * 100)}"></label>` : ''}
           <label class="drop"><span class="thumb" ${s.image && s.image.preview ? `style="background-image:url('${esc(s.image.preview)}')"` : ''}>${s.image ? (s.image.preview ? '' : '✓') : '＋'}</span>
@@ -439,7 +525,7 @@
         ti.oninput = () => {
           const v = ti.value;
           if (!v.trim()) { delete s.text; }
-          else { s.text = s.text || { font: 'Inter', color: autoInk(), auto: true, size: 0.16, x: 0.5, y: s.image ? 0.2 : 0.35 }; s.text.value = v; }
+          else { const [, , zw0, zh0] = zone(); s.text = s.text || { font: 'Inter', color: autoInk(), auto: true, size: 0.16 * Math.min(1, (zh0 / zw0) * 1.25), x: 0.5, y: s.image ? 0.2 : (zh0 < zw0 ? 0.5 : 0.35) }; s.text.value = v; }
           sel = 'text';
           panel.querySelector('.cnt').textContent = `${v.length}/${tf.max}`;
           markOpts(); drawStage(); ctx.onChange();

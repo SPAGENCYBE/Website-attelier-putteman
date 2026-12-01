@@ -231,7 +231,7 @@ export function create3D(host, opts) {
       new Vector3(R + 0.78, (yTop + yBot) / 2 - 0.05, 0), new Vector3(R + 0.6, yBot + 0.78, 0), new Vector3(R + 0.25, yBot + 0.58, 0), new Vector3(R - 0.06, yBot + 0.55, 0),
     ]);
     const handleMat = new MeshPhysicalMaterial({ ...glaze });
-    const handle = new Mesh(new TubeGeometry(curve, 80, 0.115, 24, false), handleMat); handle.scale.z = 0.72; root.add(handle); colorMats.push({ mat: handleMat });
+    const handle = new Mesh(new TubeGeometry(curve, 80, 0.115, 24, false), handleMat); handle.scale.z = 0.72; handle.rotation.y = Math.PI / 2; root.add(handle); // oor achteraan, in de naad van de afdruk colorMats.push({ mat: handleMat });
     floorY = yBot - 0.07;
   } else {
     const shape = T === 'hoodie' ? { thick: 30, round: 34, belly: 20 } : { thick: 24, round: 30, belly: 16 };

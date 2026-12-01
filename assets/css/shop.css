@@ -301,3 +301,5 @@
 .dz-sides { left: 12px; transform: none; }
 .dz-photo { inset: 12% 6% 5%; width: 88%; height: 83%; }
 @media (max-width: 640px) { .dz-view button { padding: 6px 8px; } .dz-sides button { padding: 7px 10px; } }
+.dz-stage.wide { aspect-ratio: 16 / 10; }
+.dz-stage.wide .dz-photo { inset: 16% 3% 9%; width: 94%; height: 75%; }

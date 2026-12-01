@@ -50,7 +50,7 @@ export const SEED = {
       short: 'Warme hoodie met jouw naam, logo of clubembleem.',
       description: 'Ideaal voor teams, verenigingen of als cadeau. Bedrukking op de borst, optioneel ook een tekst op de rug.',
       price: 39.95,
-      images: ['assets/img/shop/hoodie.jpg'],
+      images: ['assets/img/shop/hoodie-mockup.jpg', 'assets/img/shop/hoodie.jpg'],
       active: true, stock: null, lead_time: '5 à 7 werkdagen', max_qty: 50,
       variants: [
         { name: 'Maat', values: sizes(3) },
@@ -77,7 +77,7 @@ export const SEED = {
       short: 'Witte keramische mok met jouw foto en tekst.',
       description: 'Een persoonlijk cadeau dat elke dag gebruikt wordt. Vaatwasserbestendig bedrukt.',
       price: 14.95,
-      images: ['assets/img/shop/mok.jpg'],
+      images: ['assets/img/shop/mok-mockup.jpg', 'assets/img/shop/mok.jpg'],
       active: true, stock: null, lead_time: '3 à 5 werkdagen', max_qty: 50,
       variants: [],
       designer: {
