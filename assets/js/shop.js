@@ -59,6 +59,7 @@
     return overlay;
   }
   let lastFocus = null;
+  let activeDz = null; // ontwerper (met 3D) die opgeruimd moet worden
   function openSheet(el) {
     ensureOverlay().classList.add('open');
     lastFocus = document.activeElement;
@@ -67,6 +68,7 @@
     setTimeout(() => { const f = el.querySelector('.x-btn'); if (f) f.focus({ preventScroll: true }); }, 60);
   }
   function closeAll() {
+    if (activeDz) { activeDz.dispose(); activeDz = null; }
     document.querySelectorAll('.sheet.open').forEach((s) => s.classList.remove('open'));
     if (overlay) overlay.classList.remove('open');
     document.body.style.overflow = '';
@@ -89,6 +91,7 @@
 
   async function openProduct(slug, preset) {
     const cat = await catalog();
+    if (activeDz) { activeDz.dispose(); activeDz = null; }
     const p = cat.products.find((x) => x.slug === slug);
     if (!p) { toast('Dit product is niet (meer) beschikbaar.'); return; }
     const st = {
@@ -260,6 +263,7 @@
         upload: (file) => { const fd = new FormData(); fd.append('file', file); return api('/api/upload', { method: 'POST', body: fd }); },
         onChange: () => { syncDesign(); refresh(); },
       });
+      activeDz = dz;
       syncDesign();
       el.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => {
         el.querySelectorAll('[data-mode]').forEach((x) => x.classList.toggle('on', x === b));

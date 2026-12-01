@@ -2,6 +2,7 @@
  * Tekent het artikel in de gekozen kleur (SVG), met tekst en afbeelding die de klant
  * zelf plaatst, verschuift en schaalt. Maakt bij het bestellen een proefbeeld (PNG). */
 (() => {
+  const SCRIPT_URL = (document.currentScript && document.currentScript.src) || location.href;
   const FONTS = [
     { id: 'Inter', label: 'Modern', weight: 800 },
     { id: 'Playfair Display', label: 'Klassiek', weight: 700 },
@@ -117,6 +118,10 @@
   const baseSvg = (template, side, colors) =>
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">${TEMPLATES[template].draw(side, colors)}</svg>`;
 
+  /** Vlakke versie (zonder schaduw en kunstmatige belichting) als textuur voor 3D. */
+  const flatSvg = (template, side, colors) =>
+    baseSvg(template, side, colors).replace(/ filter="url\(#apdDrop\)"/g, '').replace(/<path[^>]*url\(#apd(Shade|Top)\)[^>]*\/>/g, '');
+
   // ---------- helpers ----------
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fontLoaded = {};
@@ -126,6 +131,42 @@
     return fontLoaded[f];
   };
   const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = src; });
+
+  // geladen afbeeldingen (logo's en sjablonen), zodat tekenen synchroon kan
+  const IMG = new Map();
+  function cachedImg(url, onReady) {
+    const e = IMG.get(url);
+    if (e && e.img) return e.img;
+    if (!e) {
+      const entry = { img: null, waits: [] }; IMG.set(url, entry);
+      loadImg(url).then((i) => { entry.img = i; entry.waits.forEach((f) => f()); entry.waits = []; }).catch(() => {});
+    }
+    if (onReady) IMG.get(url).waits.push(onReady);
+    return null;
+  }
+  const svgUrl = (svg) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+
+  /** Tekent tekst en afbeelding van één kant in de drukzone (coördinaten in ontwerp-eenheden). */
+  function drawDesign(g, [x0, y0, w, h], s, onReady) {
+    if (!s) return;
+    g.save(); g.beginPath(); g.rect(x0, y0, w, h); g.clip();
+    if (s.image) {
+      const iw = s.image.scale * w, ih = iw / (s.image.ar || 1), cx = x0 + s.image.x * w, cy = y0 + s.image.y * h;
+      const im = s.image.preview && cachedImg(s.image.preview, onReady);
+      if (im) g.drawImage(im, cx - iw / 2, cy - ih / 2, iw, ih);
+      else { g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(cx - iw / 2, cy - ih / 2, iw, ih); g.fillStyle = '#393a2e'; g.font = '600 11px Inter'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText((s.image.name || 'bestand').slice(0, 20), cx, cy); }
+    }
+    if (s.text && s.text.value) {
+      const f = FONTS.find((x) => x.id === s.text.font) || FONTS[0];
+      g.font = `${f.weight} ${s.text.size * w}px "${f.id}"`;
+      g.fillStyle = s.text.color; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(s.text.value, x0 + s.text.x * w, y0 + s.text.y * h);
+    }
+    g.restore();
+  }
+
+  const MUG = { r: 122, circ: 2 * Math.PI * 122, top: 112, height: 296 };
+  const WEBGL = (() => { try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch { return false; } })();
 
   /**
    * Monteert de ontwerper.
@@ -147,11 +188,14 @@
     const autoInk = () => (light(colors()[0]) ? '#111111' : '#ffffff');
     const field = (id) => p.fields.find((f) => f.id === id);
 
-    root.innerHTML = `<div class="dz-stage"><svg class="dz-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Voorbeeld van je ontwerp"></svg>
+    root.innerHTML = `<div class="dz-stage"><div class="dz-3d" hidden></div><svg class="dz-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Voorbeeld van je ontwerp"></svg>
         ${d.sides.length > 1 ? `<div class="dz-sides">${d.sides.map((x) => `<button type="button" data-side="${esc(x.id)}">${esc(x.label)}</button>`).join('')}</div>` : ''}
+        <div class="dz-view" hidden><button type="button" data-view="3d" class="on">3D</button><button type="button" data-view="2d">Vlak</button></div>
+        <div class="dz-loading" hidden>3D laden…</div>
         <div class="dz-hint">Sleep je tekst of afbeelding om ze te verplaatsen</div></div>
       <div class="dz-panel"></div>`;
-    const svg = root.querySelector('.dz-svg'), panel = root.querySelector('.dz-panel');
+    const svg = root.querySelector('.dz-svg'), panel = root.querySelector('.dz-panel'), host3d = root.querySelector('.dz-3d');
+    let view3d = null, mode = '2d', paintQueued = false;
 
     function drawStage() {
       const [x0, y0, w, h] = zone();
@@ -181,6 +225,102 @@
         if (bw > w * 0.98 && bw > 0) { s.text.size = Math.max(0.04, (s.text.size * w * 0.96) / bw); t.setAttribute('font-size', s.text.size * w); syncSize(); }
       }
       root.querySelectorAll('[data-side]').forEach((b) => b.classList.toggle('on', b.dataset.side === st.side));
+      queuePaint();
+    }
+
+    // ---------- 3D ----------
+    const canv = {};
+    const sideZone = (id) => TEMPLATES[d.template].sides[id] || TEMPLATES[d.template].sides.front;
+    function paint() {
+      paintQueued = false;
+      if (!view3d) return;
+      const cols = colors(), again = () => queuePaint();
+      for (const id of Object.keys(canv)) {
+        const c = canv[id], g = c.getContext('2d');
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = d.template === 'pet' ? (cols[1] || cols[0]) : cols[0]; g.fillRect(0, 0, c.width, c.height);
+        const sd = st.design.sides[id === 'plain' ? '__' : id];
+        if (d.template === 'mok') {
+          const k = c.width / MUG.circ;
+          g.setTransform(k, 0, 0, c.height / MUG.height, c.width * 0.5 - 250 * k, -MUG.top * (c.height / MUG.height));
+          drawDesign(g, sideZone('front'), sd, again);
+        } else {
+          const tside = id === 'back' && TEMPLATES[d.template].sides.back ? 'back' : 'front';
+          const base = cachedImg(svgUrl(flatSvg(d.template, tside, cols)), again);
+          const k = c.width / W; g.setTransform(k, 0, 0, k, 0, 0);
+          if (base) g.drawImage(base, 0, 0, W, H);
+          if (id !== 'plain') drawDesign(g, sideZone(tside), sd, again);
+        }
+      }
+      view3d.update();
+    }
+    function queuePaint() { if (view3d && !paintQueued) { paintQueued = true; requestAnimationFrame(paint); } }
+
+    let grab = null;
+    function hitElement(hit) {
+      const sd = st.design.sides[hit.side]; if (!sd) return null;
+      const [x0, y0, w, h] = sideZone(hit.side), order = sel === 'image' ? ['image', 'text'] : ['text', 'image'];
+      for (const k of order) {
+        const o = sd[k]; if (!o) continue;
+        const cx = x0 + o.x * w, cy = y0 + o.y * h; let bw, bh;
+        if (k === 'text') {
+          const f = FONTS.find((x) => x.id === o.font) || FONTS[0], m = document.createElement('canvas').getContext('2d');
+          m.font = `${f.weight} ${o.size * w}px "${f.id}"`; bw = m.measureText(o.value).width + 8; bh = o.size * w * 1.1;
+        } else { bw = o.scale * w; bh = bw / (o.ar || 1); }
+        if (Math.abs(hit.x - cx) <= bw / 2 && Math.abs(hit.y - cy) <= bh / 2) return { k, o, dx: hit.x - cx, dy: hit.y - cy, zone: [x0, y0, w, h], hw: Math.min(0.5, bw / 2 / w), hh: Math.min(0.5, bh / 2 / h) };
+      }
+      return null;
+    }
+    function onPointer(phase, hit) {
+      if (phase === 'hover') return !!hitElement(hit);
+      if (phase === 'down') {
+        const g = hitElement(hit); if (!g) return false;
+        grab = g; sel = g.k;
+        if (hit.side !== st.side) { st.side = hit.side; drawPanel(); }
+        drawStage(); return true;
+      }
+      if (phase === 'move' && grab) {
+        const [x0, y0, w, h] = grab.zone;
+        grab.o.x = Math.min(1 - grab.hw, Math.max(grab.hw, (hit.x - grab.dx - x0) / w));
+        grab.o.y = Math.min(1 - grab.hh, Math.max(grab.hh, (hit.y - grab.dy - y0) / h));
+        drawStage(); return true;
+      }
+      if (phase === 'up') { grab = null; ctx.onChange(); }
+      return false;
+    }
+    function setMode(m) {
+      mode = m;
+      host3d.hidden = m !== '3d'; svg.style.display = m === '3d' ? 'none' : '';
+      root.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === m));
+      root.querySelector('.dz-hint').textContent = m === '3d' ? 'Sleep om te draaien · sleep je tekst of logo om het te verplaatsen' : 'Sleep je tekst of afbeelding om ze te verplaatsen';
+      if (m === '3d') queuePaint();
+    }
+    async function start3D() {
+      if (!WEBGL) return;
+      const load = root.querySelector('.dz-loading'); load.hidden = false;
+      try {
+        const mod = await import(new URL('designer3d.js', SCRIPT_URL).href);
+        const cols = colors(), mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+        if (d.template === 'mok') canv.front = mkCanvas(2048, Math.round(2048 * MUG.height / MUG.circ));
+        else { canv.front = mkCanvas(1024, 1024); if (d.template !== 'pet') canv[d.sides.some((x) => x.id === 'back') ? 'back' : 'plain'] = mkCanvas(1024, 1024); }
+        let mask = null;
+        if (!['mok', 'pet'].includes(d.template)) {
+          const N = 384, m = mkCanvas(N, N), g = m.getContext('2d');
+          for (const sd of Object.keys(TEMPLATES[d.template].sides)) g.drawImage(await loadImg(svgUrl(flatSvg(d.template, sd, cols))), 0, 0, N, N);
+          mask = m;
+        }
+        // sjablonen klaarzetten
+        await Promise.all(['front', 'back'].filter((x) => TEMPLATES[d.template].sides[x]).map((x) => new Promise((r) => { if (cachedImg(svgUrl(flatSvg(d.template, x, cols)), r)) r(); })));
+        if (!root.isConnected) return;
+        view3d = mod.create3D(host3d, {
+          template: d.template, sides: d.sides, mask: () => mask, mugMap: MUG, colors,
+          canvases: { front: () => canv.front, back: () => canv.back || canv.plain || canv.front },
+          onPointer,
+        });
+        root.querySelector('.dz-view').hidden = false;
+        paint(); setMode('3d');
+      } catch (e) { console.error('3D niet beschikbaar', e); }
+      load.hidden = true;
     }
     function syncSize() {
       const r = panel.querySelector('#dzSize'); if (r && cur().text) r.value = Math.round(cur().text.size * 100);
@@ -276,15 +416,18 @@
     const end = () => { if (drag) { drag = null; ctx.onChange(); } };
     svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
 
-    root.querySelectorAll('[data-side]').forEach((b) => (b.onclick = () => { st.side = b.dataset.side; sel = 'text'; drawPanel(); drawStage(); }));
+    root.querySelectorAll('[data-side]').forEach((b) => (b.onclick = () => { st.side = b.dataset.side; sel = 'text'; drawPanel(); drawStage(); if (view3d) view3d.showSide(st.side); }));
+    root.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => setMode(b.dataset.view)));
 
     Promise.all(FONTS.map((f) => loadFont(f.id))).then(drawStage);
     drawPanel(); drawStage();
+    start3D();
     return {
       refresh() { // kleur van het artikel gewijzigd
         for (const sd of Object.values(st.design.sides)) if (sd.text && sd.text.auto) sd.text.color = autoInk();
         drawStage(); markOpts();
       },
+      dispose() { if (view3d) view3d.dispose(); view3d = null; },
       isEmpty: () => !Object.values(st.design.sides).some((x) => (x.text && x.text.value.trim()) || x.image),
     };
   }
@@ -308,20 +451,10 @@
       const [x0, y0, w, h] = TEMPLATES[d.template].sides[tside];
       const url = URL.createObjectURL(new Blob([baseSvg(d.template, tside, colors)], { type: 'image/svg+xml' }));
       try { g.drawImage(await loadImg(url), i * cw, 0, cw, H * S); } finally { URL.revokeObjectURL(url); }
+      if (s.image && s.image.preview) { try { const im = await loadImg(s.image.preview); IMG.set(s.image.preview, { img: im, waits: [] }); } catch { /* geen voorbeeld */ } }
       g.save();
       g.translate(i * cw, 0); g.scale(S, S);
-      g.beginPath(); g.rect(x0, y0, w, h); g.clip();
-      if (s.image) {
-        const iw = s.image.scale * w, ih = iw / (s.image.ar || 1), cx = x0 + s.image.x * w, cy = y0 + s.image.y * h;
-        if (s.image.preview) { try { g.drawImage(await loadImg(s.image.preview), cx - iw / 2, cy - ih / 2, iw, ih); } catch { /* geen voorbeeld */ } }
-        else { g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(cx - iw / 2, cy - ih / 2, iw, ih); g.fillStyle = '#393a2e'; g.font = '12px Inter'; g.textAlign = 'center'; g.fillText(s.image.name || 'bestand', cx, cy); }
-      }
-      if (s.text && s.text.value) {
-        const f = FONTS.find((x) => x.id === s.text.font) || FONTS[0];
-        g.font = `${f.weight} ${s.text.size * w}px "${f.id}"`;
-        g.fillStyle = s.text.color; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(s.text.value, x0 + s.text.x * w, y0 + s.text.y * h);
-      }
+      drawDesign(g, [x0, y0, w, h], s);
       g.restore();
       g.fillStyle = '#393a2e'; g.font = `700 ${15 * S}px Inter`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
       g.fillText(`${product.title} — ${sd.label}${lbl ? ' — ' + lbl : ''}`, i * cw + cw / 2, (H + 26) * S);

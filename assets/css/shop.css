@@ -286,3 +286,14 @@
 .pd-gallery { align-self: start; }
 @media (min-width: 921px) { .pd-gallery { position: sticky; top: 0; } }
 .c-item img.proof { object-fit: contain; background: #f3efe6; }
+
+/* ---------- 3D-weergave ---------- */
+.dz-3d { position: absolute; inset: 0; touch-action: none; }
+.dz-3d canvas { width: 100% !important; height: 100% !important; display: block; outline: none; }
+.dz-view { position: absolute; top: 12px; right: 12px; display: flex; gap: 2px; background: rgba(57, 58, 46, .82); padding: 4px; border-radius: 999px; backdrop-filter: blur(6px); z-index: 2; }
+.dz-view button { border: 0; background: none; color: var(--beige); font: inherit; font-size: 12px; font-weight: 800; padding: 6px 11px; border-radius: 999px; cursor: pointer; }
+.dz-view button.on { background: var(--white); color: var(--dark); }
+.dz-sides { z-index: 2; }
+.dz-loading { position: absolute; top: 14px; right: 16px; font-size: 12px; font-weight: 800; color: rgba(57, 58, 46, .75); }
+.dz-hint { z-index: 2; }
+@media (max-width: 640px) { .dz-sides { left: 12px; transform: none; } }
