@@ -16,9 +16,45 @@
   const setCart = (c) => { store.set(CART_KEY, c); renderBadge(true); };
   const token = () => { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } };
 
+  // ---------- testmodus: zolang de backend niet bereikbaar is, werkt de shop in de browser ----------
+  let DEMO = /[?&]demo=1/.test(location.search);
+  const DEMO_MSG = 'Dit is een testversie: online betalen en bestellen staan nog uit.';
+  function demoBanner() {
+    if (document.getElementById('apDemo')) return;
+    const b = document.createElement('div'); b.id = 'apDemo'; b.className = 'demo-banner';
+    b.textContent = 'Testversie van de webshop — ontwerpen en winkelmand werken, bestellen staat nog uit.';
+    document.body.prepend(b);
+  }
+  function demoApi(path, opts) {
+    const cat = window.AP_DEMO_CATALOG;
+    if (path === '/api/products') return JSON.parse(JSON.stringify(cat));
+    if (path === '/api/upload') {
+      const file = opts.body.get('file');
+      if (!/^(image\/(jpeg|png)|application\/pdf)$/.test(file.type)) throw new Error('Alleen JPG, PNG of PDF');
+      return { key: 'demo/' + Math.random().toString(36).slice(2), name: file.name, size: file.size, preview: file.type === 'application/pdf' ? null : URL.createObjectURL(file) };
+    }
+    if (path === '/api/quote') {
+      const items = JSON.parse(opts.body).items, lines = [];
+      for (const it of items) {
+        const p = cat.products.find((x) => x.slug === it.slug); if (!p) throw new Error('Een product in je winkelmand bestaat niet meer');
+        let unit = p.price;
+        for (const v of p.variants) { const val = v.values.find((x) => x.label === (it.variants || {})[v.name]); if (!val) throw new Error(`${p.title}: kies een ${v.name.toLowerCase()}`); unit += val.extra; }
+        for (const f of p.fields) { const x = (it.fields || {})[f.id]; if (x && (typeof x === 'string' ? x.trim() : x.key)) unit += f.extra; }
+        unit = Math.round(unit * 100) / 100;
+        lines.push({ slug: p.slug, title: p.title, amount: it.qty, unit_incl: unit, incl: Math.round(unit * it.qty * 100) / 100, summary: '' });
+      }
+      const sub = Math.round(lines.reduce((a, l) => a + l.incl, 0) * 100) / 100, shipId = JSON.parse(opts.body).shipping;
+      const opts2 = cat.settings.shipping.map((o) => ({ ...o, incl: o.id === 'ship' && sub >= cat.settings.free_shipping_from ? 0 : o.incl }));
+      const ship = opts2.find((o) => o.id === shipId) || opts2[0];
+      return { lines, shipping_options: opts2, totals: { vat_exempt: true, vat: 0, shipping_id: ship.id, shipping_label: ship.label, shipping_incl: ship.incl, total_incl: Math.round((sub + ship.incl) * 100) / 100 } };
+    }
+    throw Object.assign(new Error(DEMO_MSG), { status: 503 });
+  }
+
   async function api(path, opts = {}) {
     const headers = { ...(opts.headers || {}) };
     if (opts.json !== undefined) { headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(opts.json); }
+    if (DEMO) { demoBanner(); return demoApi(path, opts); }
     if (token()) headers.Authorization = 'Bearer ' + token();
     const r = await fetch(API + path, { method: opts.method || (opts.body ? 'POST' : 'GET'), headers, body: opts.body });
     const j = await r.json().catch(() => ({}));
@@ -28,7 +64,11 @@
 
   let CATALOG = null;
   async function catalog() {
-    if (!CATALOG) CATALOG = api('/api/products').catch((e) => { CATALOG = null; throw e; });
+    if (!CATALOG) CATALOG = api('/api/products').catch((e) => {
+      // backend (nog) niet bereikbaar: overschakelen op de testmodus
+      if (!DEMO && window.AP_DEMO_CATALOG && (!e.status || e.status >= 500)) { DEMO = true; return api('/api/products'); }
+      CATALOG = null; throw e;
+    });
     return CATALOG;
   }
 
@@ -104,6 +144,7 @@
     };
     const D = p.designer && window.APDesigner ? p.designer : null;
     const mapped = new Set(D ? D.sides.flatMap((x) => [x.text_field, x.image_field]).filter(Boolean) : []);
+    if (D && D.color_variant && !st.variants[D.color_variant]) { const v = p.variants.find((x) => x.name === D.color_variant); if (v && v.values[0]) st.variants[D.color_variant] = v.values[0].label; }
     for (const v of p.variants) if (!v.values.some((x) => x.label === st.variants[v.name]) && v.values.length === 1) st.variants[v.name] = v.values[0].label;
     const el = productSheet();
     const plus = (n) => (n ? `<small>+${eur(n).replace('€ ', '€')}</small>` : '');
@@ -371,5 +412,5 @@
   renderBadge();
   const y = document.getElementById('year'); if (y) y.textContent = new Date().getFullYear();
 
-  window.APShop = { API, api, catalog, cart, setCart, toItem, openProduct, openCart, cardHtml, esc, eur, img, toast, token, lineSummary, store, TOKEN_KEY, CART_KEY };
+  window.APShop = { get demo() { return DEMO; }, API, api, catalog, cart, setCart, toItem, openProduct, openCart, cardHtml, esc, eur, img, toast, token, lineSummary, store, TOKEN_KEY, CART_KEY };
 })();

@@ -303,3 +303,4 @@
 @media (max-width: 640px) { .dz-view button { padding: 6px 8px; } .dz-sides button { padding: 7px 10px; } }
 .dz-stage.wide { aspect-ratio: 16 / 10; }
 .dz-stage.wide .dz-photo { inset: 16% 3% 9%; width: 94%; height: 75%; }
+.demo-banner { background: #2f3026; color: var(--beige); text-align: center; font-size: 13px; font-weight: 700; padding: 8px 14px; border-bottom: 1px solid var(--line); }

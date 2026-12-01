@@ -84,6 +84,7 @@
       <span><a href="winkel.html">Webshop</a> · <a href="algemene-voorwaarden.html">Algemene voorwaarden</a> · <a href="privacyverklaring.html">Privacy</a> · <a href="mailto:info@atelier-putteman.be">info@atelier-putteman.be</a></span>
     </div>
   </footer>
+  <script src="assets/js/demo-catalog.js"></script>
   <script src="assets/js/designer.js"></script>
   <script src="assets/js/shop.js"></script>
   <script>
@@ -158,7 +159,10 @@
         }));
       } catch (err) { $('#orders').innerHTML = `<p class="err-msg">${S.esc(err.message)}</p>`; }
     }
-    if (S.token()) start(); else { $('#auth').hidden = false; setMode('login'); }
+    S.catalog().catch(() => {}).then(() => {
+      if (S.demo) { $('#auth').hidden = false; setMode('login'); $('#aErr').textContent = 'Accounts werken nog niet in de testversie.'; return; }
+      if (S.token()) start(); else { $('#auth').hidden = false; setMode('login'); }
+    });
   })();
   </script>
 </body>

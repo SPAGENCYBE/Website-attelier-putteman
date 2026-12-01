@@ -100,11 +100,13 @@
       <span><a href="winkel.html">Webshop</a> · <a href="algemene-voorwaarden.html">Algemene voorwaarden</a> · <a href="privacyverklaring.html">Privacy</a> · <a href="mailto:info@atelier-putteman.be">info@atelier-putteman.be</a></span>
     </div>
   </footer>
+  <script src="assets/js/demo-catalog.js"></script>
   <script src="assets/js/designer.js"></script>
   <script src="assets/js/shop.js"></script>
   <script>
   (async () => {
     const S = window.APShop, $ = (s) => document.querySelector(s);
+    try { await S.catalog(); } catch {}
     const items = S.cart();
     if (!items.length) { $('#empty').hidden = false; return; }
     $('#co').hidden = false;
@@ -154,6 +156,7 @@
       if (req.length) { req.forEach((k) => $('#' + k).classList.add('bad')); $('#' + req[0]).focus(); $('#err').textContent = 'Vul de gemarkeerde velden in.'; return; }
       if (!$('#terms').checked) { $('#err').textContent = 'Vink de algemene voorwaarden aan.'; return; }
       S.store.set('ap-details', v);
+      if (S.demo) { $('#err').textContent = 'Testversie: online betalen staat nog uit, je bestelling is dus niet verstuurd. Alles tot hier werkt wel.'; return; }
       $('#pay').disabled = true; $('#pay').textContent = 'Even geduld…'; $('#err').textContent = '';
       try {
         const r = await S.api('/api/checkout', { json: {
