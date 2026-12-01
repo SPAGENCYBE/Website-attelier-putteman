@@ -38,7 +38,7 @@ const call = async (method, path, body, headers = {}) => {
 // 1. catalogus
 let r = await call('GET', '/api/products');
 assert.equal(r.status, 200);
-assert.ok(r.data.products.length >= 5);
+assert.deepEqual(r.data.products.map((p) => p.slug), ['t-shirt-eigen-tekst', 'hoodie-naam-logo', 'mok-met-foto']);
 assert.equal(r.headers.get('Access-Control-Allow-Origin'), 'https://www.atelier-putteman.be');
 assert.deepEqual(r.data.settings.shipping.map((s) => s.id), ['ship', 'pickup']);
 
@@ -69,8 +69,8 @@ assert.equal(r.data.lines[0].unit_incl, 24.95);
 assert.equal(r.data.totals.total_incl, 64.85);
 assert.equal(r.data.totals.shipping_incl, 0);
 assert.equal(r.data.totals.vat, 0);
-r = await call('POST', '/api/quote', { items: [{ slug: 'draagtas-met-naam', qty: 1, variants: { Kleur: 'Zwart' }, fields: { text: 'Loïc' } }] });
-assert.equal(r.data.totals.total_incl, 23.9); // 16.95 + 6.95
+r = await call('POST', '/api/quote', { items: [{ slug: 'mok-met-foto', qty: 1, fields: { photo: logo, text: 'Loïc' } }] });
+assert.equal(r.data.totals.total_incl, 21.9); // 14.95 + 6.95
 
 // 3b. live ontwerp: velden volgen uit het ontwerp, browser kan prijs niet ontlopen
 const pf = new FormData(); pf.append('file', new File([new Uint8Array([137, 80, 78, 71])], 'ontwerp.png', { type: 'image/png' }));
@@ -151,11 +151,11 @@ assert.match(mails.at(-1).subject, /klaar/);
 
 // 8. producten beheren: voorraad
 r = await call('GET', '/api/admin/catalog', null, A);
-const cat = r.data; cat.products.find((p) => p.slug === 'draagtas-met-naam').stock = 1;
+const cat = r.data; cat.products.find((p) => p.slug === 'mok-met-foto').stock = 1;
 cat.products.push({ slug: 'vaste-tas', title: 'Canvas tas', price: 9.5, category: 'Cadeaus', stock: 3, variants: [], fields: [] });
 r = await call('PUT', '/api/admin/catalog', cat, A);
 assert.equal(r.status, 200, JSON.stringify(r.data));
-r = await call('POST', '/api/quote', { items: [{ slug: 'draagtas-met-naam', qty: 2, variants: { Kleur: 'Zwart' }, fields: { text: 'A' } }] });
+r = await call('POST', '/api/quote', { items: [{ slug: 'mok-met-foto', qty: 2, fields: { photo: logo } }] });
 assert.match(r.data.error, /nog 1 op voorraad/);
 r = await call('POST', '/api/quote', { items: [{ slug: 'vaste-tas', qty: 3 }] });
 assert.equal(r.data.totals.total_incl, 35.45);

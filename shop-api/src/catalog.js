@@ -90,46 +90,6 @@ export const SEED = {
         { id: 'text', label: 'Tekst op de mok', type: 'text', required: false, max: 30, extra: 0, help: '' },
       ],
     },
-    {
-      slug: 'draagtas-met-naam',
-      title: 'Katoenen draagtas met naam of logo',
-      category: 'Cadeaus',
-      short: 'Stevige katoenen tas, bedrukt met een naam, tekst of logo.',
-      description: 'Handig voor de winkel, de markt of als relatiegeschenk. Ook leuk als juf- of meesterscadeau.',
-      price: 16.95,
-      images: ['assets/img/shop/draagtas.jpg'],
-      active: true, stock: null, lead_time: '5 à 7 werkdagen', max_qty: 100,
-      variants: [{ name: 'Kleur', values: colors(['Naturel', 'Zwart']) }],
-      designer: {
-        template: 'draagtas', color_variant: 'Kleur', require_any: true,
-        colors: { Naturel: '#e8dcc2', Zwart: '#1d1d1b' },
-        sides: [{ id: 'front', label: 'Tas', text_field: 'text', image_field: 'logo' }],
-      },
-      fields: [
-        { id: 'text', label: 'Tekst op de tas', type: 'text', required: false, max: 30, extra: 0, help: '' },
-        { id: 'logo', label: 'Logo of tekening', type: 'image', required: false, extra: 0, help: 'Vul een tekst in, laad een logo op, of allebei.' },
-      ],
-    },
-    {
-      slug: 'pet-met-logo',
-      title: 'Pet met geborduurd logo',
-      category: 'Textiel',
-      short: 'Truckerpet met jouw logo of initialen.',
-      description: 'Verstelbare pet, one size. Ideaal voor teams, evenementen of je eigen zaak.',
-      price: 22.5,
-      images: ['assets/img/shop/pet.jpg'],
-      active: true, stock: null, lead_time: '7 à 10 werkdagen', max_qty: 100,
-      variants: [{ name: 'Kleur', values: colors(['Beige / groen', 'Zwart', 'Navy']) }],
-      designer: {
-        template: 'pet', color_variant: 'Kleur', require_any: true,
-        colors: { 'Beige / groen': '#d9cdb3|#3f4433', Zwart: '#1d1d1b|#1d1d1b', Navy: '#1f2a44|#1f2a44' },
-        sides: [{ id: 'front', label: 'Voorkant', text_field: 'text', image_field: 'logo' }],
-      },
-      fields: [
-        { id: 'logo', label: 'Jouw logo', type: 'image', required: false, extra: 0, help: '' },
-        { id: 'text', label: 'Of initialen / korte tekst', type: 'text', required: false, max: 12, extra: 0, help: '' },
-      ],
-    },
   ],
 };
 
