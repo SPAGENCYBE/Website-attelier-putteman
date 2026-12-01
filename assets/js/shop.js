@@ -112,7 +112,7 @@
     document.querySelectorAll('.sheet.open').forEach((s) => s.classList.remove('open'));
     if (overlay) overlay.classList.remove('open');
     document.body.style.overflow = '';
-    if (new URLSearchParams(location.search).has('p')) history.replaceState(null, '', location.pathname + location.hash);
+    try { if (new URLSearchParams(location.search).has('p')) history.replaceState(null, '', location.pathname + location.hash); } catch { /* ingesloten weergave */ }
     if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
   }
 
@@ -313,7 +313,7 @@
     }
     refresh();
     openSheet(el);
-    if (!preset) history.replaceState(null, '', `${location.pathname}?p=${encodeURIComponent(slug)}${location.hash}`);
+    if (!preset) try { history.replaceState(null, '', `${location.pathname}?p=${encodeURIComponent(slug)}${location.hash}`); } catch { /* ingesloten weergave */ }
   }
 
   /* ---------- winkelmand ---------- */
