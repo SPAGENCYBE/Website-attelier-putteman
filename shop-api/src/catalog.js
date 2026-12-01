@@ -209,6 +209,7 @@ export async function priceLine(cat, itemIn, hasFile) {
     design = { sides: {} };
     const fields = { ...(item.fields || {}) };
     const num = (v, lo, hi) => Math.min(hi, Math.max(lo, Number(v) || 0));
+    const cmOk = (a) => Array.isArray(a) && a.length === 2 && a.every((v) => Number.isFinite(v) && v > 0 && v < 200);
     for (const side of p.designer.sides) {
       const src = item.design.sides && item.design.sides[side.id];
       const out = {};
@@ -220,13 +221,14 @@ export async function priceLine(cat, itemIn, hasFile) {
           value: t.value.trim().replace(/\s+/g, ' '),
           font: FONTS.includes(t.font) ? t.font : FONTS[0],
           color: HEX.test(t.color) ? t.color.toLowerCase() : '#111111',
-          size: num(t.size, 0.04, 0.5), x: num(t.x, 0, 1), y: num(t.y, 0, 1),
+          size: num(t.size, 0.03, 0.5), x: num(t.x, 0, 1), y: num(t.y, 0, 1),
+          ...(cmOk(t.cm) ? { cm: t.cm.map((v) => Math.round(v * 10) / 10) } : {}),
         };
         fields[side.text_field] = out.text.value;
       }
       const im = src && src.image;
       if (side.image_field && im && typeof im.key === 'string' && im.key) {
-        out.image = { key: im.key, name: s(im.name, 200), x: num(im.x, 0, 1), y: num(im.y, 0, 1), scale: num(im.scale, 0.1, 1) };
+        out.image = { key: im.key, name: s(im.name, 200), x: num(im.x, 0, 1), y: num(im.y, 0, 1), scale: num(im.scale, 0.1, 1), ...(cmOk(im.cm) ? { cm: im.cm.map((v) => Math.round(v * 10) / 10) } : {}) };
         fields[side.image_field] = { key: im.key, name: out.image.name };
       }
       if (out.text || out.image) design.sides[side.id] = out;
@@ -279,7 +281,16 @@ export async function priceLine(cat, itemIn, hasFile) {
     personalization: pers,
     ...(design ? { design } : {}),
     ...(proof ? { proof } : {}),
-    summary: [...chosen.map((c) => `${c.name}: ${c.value}`), ...pers.map((x) => (x.type === 'image' ? `${x.label}: bestand ${x.name}` : `${x.label}: "${x.value}"`))].join(' · ').slice(0, 500),
+    summary: [
+      ...chosen.map((c) => `${c.name}: ${c.value}`),
+      ...pers.map((x) => (x.type === 'image' ? `${x.label}: bestand ${x.name}` : `${x.label}: "${x.value}"`)),
+      ...(design && p.designer ? p.designer.sides.flatMap((sd) => {
+        const x = design.sides[sd.id], cmTxt = (a) => `${String(a[0]).replace('.', ',')} × ${String(a[1]).replace('.', ',')} cm`, out = [];
+        if (x && x.image && x.image.cm) out.push(`${sd.label}: afbeelding ${cmTxt(x.image.cm)}`);
+        if (x && x.text && x.text.cm) out.push(`${sd.label}: tekst ${cmTxt(x.text.cm)}`);
+        return out;
+      }) : []),
+    ].join(' · ').slice(0, 700),
     lead_time: p.lead_time,
   };
 }

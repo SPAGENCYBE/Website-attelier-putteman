@@ -290,7 +290,7 @@
         else if (val && val.trim()) fields[f.id] = val.trim();
       }
       const line = { id: st.editId || Math.random().toString(36).slice(2, 10), slug: p.slug, qty: st.qty, variants: { ...st.variants }, fields, title: p.title, image: (proof && proof.preview) || p.images[0] || '', unit_incl: unit() };
-      if (D) { line.design = JSON.parse(JSON.stringify(st.design)); if (proof) line.proof = proof; }
+      if (D) { line.design = JSON.parse(JSON.stringify(st.design)); line.template = D.template; line.sideLabels = Object.fromEntries(D.sides.map((x) => [x.id, x.label])); if (proof) line.proof = proof; }
       const c = cart();
       const i = c.findIndex((x) => x.id === line.id);
       if (i >= 0) c[i] = line; else c.push(line);
@@ -328,9 +328,19 @@
     document.body.appendChild(drawer);
     return drawer;
   }
+  const lineSizes = (l) => {
+    const Dz = window.APDesigner; if (!l.design || !l.template || !Dz) return [];
+    return Object.entries(l.design.sides || {}).flatMap(([id, sd]) => {
+      const z = Dz.sizesCm(l.template, id, sd), lbl = (l.sideLabels && l.sideLabels[id]) || id, out = [];
+      if (z.image) out.push(`${lbl}: afbeelding ${Dz.fmtCm(z.image[0])} × ${Dz.fmtCm(z.image[1])} cm`);
+      if (z.text) out.push(`${lbl}: tekst ${Dz.fmtCm(z.text[0])} × ${Dz.fmtCm(z.text[1])} cm`);
+      return out;
+    });
+  };
   const lineSummary = (l) => [
     ...Object.entries(l.variants || {}).map(([k, v]) => `${k}: ${v}`),
     ...Object.entries(l.fields || {}).map(([k, v]) => (typeof v === 'string' ? `“${v}”` : `📎 ${v.name}`)),
+    ...lineSizes(l),
   ].join(' · ');
 
   async function openCart() {
@@ -388,7 +398,7 @@
   const toItem = (l) => ({
     slug: l.slug, qty: l.qty, variants: l.variants,
     fields: Object.fromEntries(Object.entries(l.fields || {}).map(([k, v]) => [k, typeof v === 'string' ? v : { key: v.key, name: v.name }])),
-    ...(l.design && window.APDesigner ? { design: window.APDesigner.clean(l.design) } : {}),
+    ...(l.design && window.APDesigner ? { design: window.APDesigner.clean(l.design, l.template) } : {}),
     ...(l.proof ? { proof: { key: l.proof.key } } : {}),
   });
 

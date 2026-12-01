@@ -33,7 +33,11 @@ function table(order, withFiles) {
       : `${esc(x.label)}: <b>${esc(x.value)}</b>`).join('<br>');
     const vars = (l.variants || []).map((v) => `${esc(v.name)}: ${esc(v.value)}`).join(' · ');
     const proof = l.proof && l.proof.url ? `<br><img src="${esc(l.proof.url)}" width="180" alt="Ontwerp" style="border-radius:8px;margin-top:6px;background:#f3efe6">` : '';
-    const fonts = Object.entries(l.design ? l.design.sides : {}).filter(([, d]) => d.text).map(([k, d]) => `${esc(k)}: lettertype ${esc(d.text.font)}, kleur ${esc(d.text.color)}`).join('<br>');
+    const cmS = (a) => (a ? ` — ${esc(a.join(' × ').replace(/\./g, ','))} cm` : '');
+    const fonts = Object.entries(l.design ? l.design.sides : {}).flatMap(([k, d]) => [
+      ...(d.text ? [`${esc(k)}: tekst, lettertype ${esc(d.text.font)}, kleur ${esc(d.text.color)}${cmS(d.text.cm)}`] : []),
+      ...(d.image ? [`${esc(k)}: afbeelding${cmS(d.image.cm)}`] : []),
+    ]).join('<br>');
     return `<tr><td style="border-bottom:1px solid #eee">${l.amount} × <b>${esc(l.title)}</b><br><small>${vars}${vars && pers ? '<br>' : ''}${pers}${withFiles && fonts ? '<br>' + fonts : ''}</small>${proof}</td><td align="right" style="border-bottom:1px solid #eee">${eur(l.incl)}</td></tr>`;
   }).join('');
   const t = order.totals;

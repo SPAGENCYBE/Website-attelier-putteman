@@ -76,12 +76,14 @@ assert.equal(r.data.totals.total_incl, 21.9); // 14.95 + 6.95
 const pf = new FormData(); pf.append('file', new File([new Uint8Array([137, 80, 78, 71])], 'ontwerp.png', { type: 'image/png' }));
 const proof = (await call('POST', '/api/upload', pf)).data;
 const designed = { slug: 't-shirt-eigen-tekst', qty: 1, variants: { Maat: 'M', Kleur: 'Zwart' }, fields: { front: 'genegeerd' }, proof: { key: proof.key },
-  design: { sides: { front: { text: { value: '  Team   Wieze ', font: 'Pacifico', color: '#FFA239', size: 0.2, x: 0.5, y: 0.3 }, image: { key: logo.key, name: 'logo.png', x: 0.5, y: 0.7, scale: 0.4 } },
+  design: { sides: { front: { text: { value: '  Team   Wieze ', font: 'Pacifico', color: '#FFA239', size: 0.2, x: 0.5, y: 0.3, cm: [18.44, 4.1] }, image: { key: logo.key, name: 'logo.png', x: 0.5, y: 0.7, scale: 0.4, cm: [12, 9.6] } },
     back: { text: { value: 'Carlos 7', font: 'Comic Sans', color: 'rood', size: 9, x: -1, y: 2 } } } } };
 r = await call('POST', '/api/quote', { items: [designed] });
 assert.equal(r.status, 200, JSON.stringify(r.data));
 assert.equal(r.data.lines[0].unit_incl, 19.95 + 5 + 3); // achterkant + logo
 assert.match(r.data.lines[0].summary, /"Team Wieze"/);
+assert.match(r.data.lines[0].summary, /Voorkant: afbeelding 12 × 9,6 cm/);
+assert.match(r.data.lines[0].summary, /Voorkant: tekst 18,4 × 4,1 cm/);
 r = await call('POST', '/api/quote', { items: [{ ...designed, design: { sides: {} } }] });
 assert.match(r.data.error, /tekst of afbeelding/);
 

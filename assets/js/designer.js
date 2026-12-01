@@ -38,6 +38,7 @@
   const TEMPLATES = {
     tshirt: {
       sides: { front: [182, 118, 136, 178], back: [172, 104, 156, 230] },
+      cm: { front: [30, 39.3], back: [30, 44.2] }, // maximale drukzone in cm (breedte x hoogte)
       // fotorealistische mockup: zone = drukzone als fractie van de foto [x, y, b, h] (zelfde verhouding als hierboven)
       photo: {
         front: { src: '../img/mockup/tshirt-voor.webp', zone: [0.336, 0.157, 0.3406, 0.41] },
@@ -56,9 +57,10 @@
       },
     },
     hoodie: {
-      sides: { front: [190, 198, 120, 126], back: [168, 168, 164, 200] },
+      sides: { front: [180, 150, 140, 182], back: [168, 168, 164, 200] },
+      cm: { front: [28, 36.4], back: [30, 36.6] }, // maximale drukzone in cm (breedte x hoogte)
       photo: {
-        front: { src: '../img/mockup/hoodie-voor.webp', zone: [0.317, 0.215, 0.3327, 0.2551] },
+        front: { src: '../img/mockup/hoodie-voor.webp', zone: [0.238, 0.184, 0.494, 0.469] },
         back: { src: '../img/mockup/hoodie-achter.webp', zone: [0.2989, 0.3429, 0.4059, 0.3829] },
       },
       draw(side, [c]) {
@@ -80,6 +82,7 @@
     mok: {
       // rondom-afdruk: één strook (verhouding 2:1) rond de mok, het oor zit in de naad
       sides: { front: [25, 140, 450, 225] },
+      cm: { front: [19, 9.5] }, // rondom-afdruk in cm
       draw(side, [c]) {
         const s = shade(c, light(c) ? -0.16 : 0.2);
         return `${defs(c)}<g filter="url(#apdDrop)"><rect x="15" y="128" width="470" height="249" rx="16" fill="${c}"/></g>
@@ -174,6 +177,21 @@
     g.restore();
   }
 
+  /** Echte afmetingen (cm) van tekst en afbeelding op een kant. */
+  const fmtCm = (v) => (Math.round(v * 10) / 10).toFixed(1).replace('.', ',');
+  function sizesCm(template, sideId, sd) {
+    const T = TEMPLATES[template], z = T.sides[sideId] || T.sides.front, cm = (T.cm && (T.cm[sideId] || T.cm.front)) || null;
+    if (!cm || !sd) return {};
+    const k = cm[0] / z[2], out = {}; // cm per ontwerp-eenheid
+    if (sd.image) { const w = sd.image.scale * z[2] * k; out.image = [w, w / (sd.image.ar || 1)]; }
+    if (sd.text && sd.text.value && sd.text.value.trim()) {
+      const f = FONTS.find((x) => x.id === sd.text.font) || FONTS[0], m = (sizesCm.c = sizesCm.c || document.createElement('canvas').getContext('2d'));
+      m.font = `${f.weight} ${sd.text.size * z[2]}px "${f.id}"`;
+      const mt = m.measureText(sd.text.value), hh = (mt.actualBoundingBoxAscent || sd.text.size * z[2] * 0.72) + (mt.actualBoundingBoxDescent || 0);
+      out.text = [mt.width * k, hh * k];
+    }
+    return out;
+  }
   const MUG = { r: 82, circ: 515, top: 140, height: 225 }; // 3D: zone (450 breed) beslaat 87% van de omtrek, naad achteraan bij het oor
   const WEBGL = (() => { try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch { return false; } })();
 
@@ -202,6 +220,7 @@
         <canvas class="dz-photo" hidden></canvas>
         <div class="dz-view" ${TEMPLATES[d.template].photo ? '' : 'hidden'}>${TEMPLATES[d.template].photo ? '<button type="button" data-view="photo" class="on">Foto</button>' : ''}${WEBGL ? `<button type="button" data-view="3d"${TEMPLATES[d.template].photo ? '' : ' class="on"'}>3D</button>` : ''}<button type="button" data-view="2d">Vlak</button></div>
         <div class="dz-loading" hidden>3D laden…</div>
+        <div class="dz-size" aria-live="polite"></div>
         <div class="dz-hint">Sleep je tekst of afbeelding om ze te verplaatsen</div></div>
       <div class="dz-panel"></div>`;
     const svg = root.querySelector('.dz-svg'), panel = root.querySelector('.dz-panel'), host3d = root.querySelector('.dz-3d'), photoCv = root.querySelector('.dz-photo');
@@ -241,8 +260,20 @@
         if (k < 1) { s.text.size = Math.max(0.03, s.text.size * k); if (t) t.setAttribute('font-size', s.text.size * w); syncSize(); }
       }
       root.querySelectorAll('[data-side]').forEach((b) => b.classList.toggle('on', b.dataset.side === st.side));
+      showSizes();
       queuePaint();
       queuePhoto();
+    }
+    function showSizes() {
+      const T = TEMPLATES[d.template], cm = T.cm && (T.cm[st.side] || T.cm.front), sz = sizesCm(d.template, st.side, cur());
+      const badge = root.querySelector('.dz-size'), sc = sideCfg();
+      const line = (lbl, v) => `<span><b>${lbl}</b> ${fmtCm(v[0])} × ${fmtCm(v[1])} cm</span>`;
+      const parts = [];
+      if (sz.image) parts.push(line('Afbeelding', sz.image));
+      if (sz.text) parts.push(line('Tekst', sz.text));
+      if (cm) parts.push(`<span class="muted">Max. drukzone ${fmtCm(cm[0])} × ${fmtCm(cm[1])} cm</span>`);
+      badge.innerHTML = parts.join('');
+      const pi = panel.querySelector('.dz-cm'); if (pi) pi.innerHTML = cm ? `${esc(sc.label)}: maximale drukzone <b>${fmtCm(cm[0])} × ${fmtCm(cm[1])} cm</b>. De afmetingen hierboven zijn de echte grootte op het artikel.` : '';
     }
 
     // ---------- fotorealistische weergave ----------
@@ -518,7 +549,7 @@
           <label class="drop"><span class="thumb" ${s.image && s.image.preview ? `style="background-image:url('${esc(s.image.preview)}')"` : ''}>${s.image ? (s.image.preview ? '' : '✓') : '＋'}</span>
             <span class="t"><b>${s.image ? esc(s.image.name) : 'Afbeelding opladen'}</b><small>JPG of PNG (PDF kan ook, dan zie je geen voorbeeld)</small></span>
             <input type="file" id="dzFile" accept="image/jpeg,image/png,application/pdf"></label></div>` : ''}
-        <div class="dz-tools"><button type="button" class="link-btn" id="dzCenter">Centreren</button></div>`;
+        <div class="dz-tools"><span class="dz-cm"></span><button type="button" class="link-btn" id="dzCenter">Centreren</button></div>`;
       // tekst
       const ti = panel.querySelector('#dzText');
       if (ti) {
@@ -640,12 +671,16 @@
   }
 
   /** Ontwerp zonder voorbeeld-urls, zoals de server het verwacht. */
-  const clean = (design) => ({
-    sides: Object.fromEntries(Object.entries((design && design.sides) || {}).map(([k, s]) => [k, {
-      ...(s.text && s.text.value && s.text.value.trim() ? { text: { value: s.text.value, font: s.text.font, color: s.text.color, size: s.text.size, x: s.text.x, y: s.text.y } } : {}),
-      ...(s.image ? { image: { key: s.image.key, name: s.image.name, x: s.image.x, y: s.image.y, scale: s.image.scale } } : {}),
-    }]).filter(([, s]) => s.text || s.image)),
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const clean = (design, template) => ({
+    sides: Object.fromEntries(Object.entries((design && design.sides) || {}).map(([k, s]) => {
+      const cm = template ? sizesCm(template, k, s) : {};
+      return [k, {
+        ...(s.text && s.text.value && s.text.value.trim() ? { text: { value: s.text.value, font: s.text.font, color: s.text.color, size: s.text.size, x: s.text.x, y: s.text.y, ...(cm.text ? { cm: cm.text.map(r1) } : {}) } } : {}),
+        ...(s.image ? { image: { key: s.image.key, name: s.image.name, x: s.image.x, y: s.image.y, scale: s.image.scale, ...(cm.image ? { cm: cm.image.map(r1) } : {}) } } : {}),
+      }];
+    }).filter(([, s]) => s.text || s.image)),
   });
 
-  window.APDesigner = { mount, proof, clean, TEMPLATES: Object.keys(TEMPLATES) };
+  window.APDesigner = { mount, proof, clean, sizesCm, fmtCm, TEMPLATES: Object.keys(TEMPLATES), templateOf: (p) => p && p.designer && p.designer.template };
 })();
