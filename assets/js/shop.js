@@ -97,7 +97,10 @@
       fields: { ...((preset && preset.fields) || {}) },
       img: 0,
       editId: preset && preset.id,
+      design: preset && preset.design ? JSON.parse(JSON.stringify(preset.design)) : null,
     };
+    const D = p.designer && window.APDesigner ? p.designer : null;
+    const mapped = new Set(D ? D.sides.flatMap((x) => [x.text_field, x.image_field]).filter(Boolean) : []);
     for (const v of p.variants) if (!v.values.some((x) => x.label === st.variants[v.name]) && v.values.length === 1) st.variants[v.name] = v.values[0].label;
     const el = productSheet();
     const plus = (n) => (n ? `<small>+${eur(n).replace('€ ', '€')}</small>` : '');
@@ -105,8 +108,11 @@
     el.innerHTML = `<button class="x-btn" aria-label="Sluiten">×</button>
       <div class="pd">
         <div class="pd-gallery">
+          ${D ? `<div class="pd-mode"><button type="button" class="chip on" data-mode="design">Ontwerp zelf</button><button type="button" class="chip" data-mode="photos">Foto's</button></div><div class="dz" id="dz"></div>` : ''}
+          <div class="pd-photos" ${D ? 'hidden' : ''}>
           <div class="pd-main"><img alt="${esc(p.title)}" src="${esc(img(p.images[0]))}"></div>
           ${p.images.length > 1 ? `<div class="pd-thumbs">${p.images.map((u, i) => `<button data-img="${i}" class="${i ? '' : 'on'}" aria-label="Foto ${i + 1}"><img src="${esc(img(u))}" alt=""></button>`).join('')}</div>` : ''}
+          </div>
         </div>
         <div class="pd-info">
           <div class="eyebrow" style="margin:0">${esc(p.category)}</div>
@@ -115,7 +121,7 @@
           <div class="pd-meta">${p.lead_time ? `<span>Klaar in ${esc(p.lead_time)}</span>` : ''}<span>Met de hand afgewerkt</span>${p.stock !== null && p.stock > 0 && p.stock < 6 ? `<span>Nog ${p.stock} op voorraad</span>` : ''}</div>
           ${p.variants.map((v) => `<div class="opt-group" data-v="${esc(v.name)}"><div class="opt-label">${esc(v.name)}<small class="v-chosen"></small></div>
             <div class="opt-row" role="radiogroup" aria-label="${esc(v.name)}">${v.values.map((x) => `<button type="button" role="radio" class="opt" data-val="${esc(x.label)}">${esc(x.label)}${plus(x.extra)}</button>`).join('')}</div></div>`).join('')}
-          ${p.fields.map((f) => `<div class="field" data-f="${esc(f.id)}"><div class="opt-label"><span>${esc(f.label)}${f.required ? ' *' : ''} ${f.extra ? `<small>(+${eur(f.extra)})</small>` : ''}</span>${f.type !== 'image' ? `<small class="cnt"></small>` : '<small>optioneel</small>'.replace('optioneel', f.required ? '' : 'optioneel')}</div>
+          ${p.fields.filter((f) => !mapped.has(f.id)).map((f) => `<div class="field" data-f="${esc(f.id)}"><div class="opt-label"><span>${esc(f.label)}${f.required ? ' *' : ''} ${f.extra ? `<small>(+${eur(f.extra)})</small>` : ''}</span>${f.type !== 'image' ? `<small class="cnt"></small>` : '<small>optioneel</small>'.replace('optioneel', f.required ? '' : 'optioneel')}</div>
             ${f.type === 'image'
               ? `<label class="drop"><span class="thumb">＋</span><span class="t"><b>Kies een bestand</b><small>JPG, PNG of PDF${f.help ? ' · ' + esc(f.help) : ''}</small></span><input type="file" accept="image/jpeg,image/png,application/pdf"></label>`
               : f.type === 'textarea'
@@ -148,8 +154,18 @@
       el.querySelector('.err-msg').textContent = '';
       el.querySelector('.live-price').innerHTML = `${eur(u * st.qty)}${st.qty > 1 ? `<small>${st.qty} × ${eur(u)}</small>` : ''}`;
     };
+    // ontwerper
+    let dz = null;
+    const syncDesign = () => {
+      if (!D) return;
+      for (const sd of D.sides) {
+        const x = st.design.sides[sd.id] || {};
+        if (sd.text_field) { if (x.text && x.text.value && x.text.value.trim()) st.fields[sd.text_field] = x.text.value; else delete st.fields[sd.text_field]; }
+        if (sd.image_field) { if (x.image) st.fields[sd.image_field] = { key: x.image.key, name: x.image.name, preview: x.image.preview }; else delete st.fields[sd.image_field]; }
+      }
+    };
     // tekstvelden
-    p.fields.forEach((f) => {
+    p.fields.filter((f) => !mapped.has(f.id)).forEach((f) => {
       const box = el.querySelector(`.field[data-f="${CSS.escape(f.id)}"]`);
       if (f.type === 'image') {
         const input = box.querySelector('input'), drop = box.querySelector('.drop');
@@ -187,6 +203,7 @@
     el.querySelectorAll('.opt-group').forEach((g) => g.addEventListener('click', (e) => {
       const b = e.target.closest('.opt'); if (!b) return;
       st.variants[g.dataset.v] = b.dataset.val; g.classList.remove('bad'); refresh();
+      if (dz) dz.refresh();
     }));
     const q = el.querySelector('.qty input');
     const setQ = (n) => { st.qty = Math.min(p.max_qty, Math.max(1, Math.floor(n) || 1)); q.value = st.qty; refresh(); };
@@ -197,25 +214,39 @@
       el.querySelectorAll('[data-img]').forEach((x) => x.classList.toggle('on', x === b));
     }));
     el.querySelector('.x-btn').onclick = closeAll;
-    el.querySelector('.add').onclick = () => {
+    el.querySelector('.add').onclick = async () => {
       const errs = [];
       el.querySelectorAll('.bad').forEach((x) => x.classList.remove('bad'));
       for (const v of p.variants) if (!st.variants[v.name]) { errs.push(`Kies een ${v.name.toLowerCase()}`); el.querySelector(`.opt-group[data-v="${CSS.escape(v.name)}"]`).classList.add('bad'); }
       for (const f of p.fields) {
         const val = st.fields[f.id];
         const has = val && (typeof val === 'string' ? val.trim() : val.key);
-        if (f.required && !has) { errs.push(f.type === 'image' ? `Laad "${f.label}" op` : `Vul "${f.label}" in`); el.querySelector(`.field[data-f="${CSS.escape(f.id)}"]`).classList.add('bad'); }
+        if (f.required && !has) { errs.push(f.type === 'image' ? `Laad "${f.label}" op` : `Vul "${f.label}" in`); const box = el.querySelector(`.field[data-f="${CSS.escape(f.id)}"]`); if (box) box.classList.add('bad'); }
       }
+      if (D && D.require_any && dz && dz.isEmpty()) errs.push('Voeg een tekst of afbeelding toe aan je ontwerp');
       const msg = el.querySelector('.err-msg');
       if (errs.length) { msg.textContent = errs.join(' · '); return; }
       msg.textContent = '';
+      const addBtn = el.querySelector('.add');
+      let proof = null;
+      if (D) {
+        addBtn.disabled = true; addBtn.textContent = 'Ontwerp bewaren…';
+        try {
+          const blob = await window.APDesigner.proof(p, st);
+          const fd = new FormData(); fd.append('file', new File([blob], 'ontwerp.png', { type: 'image/png' }));
+          const r = await api('/api/upload', { method: 'POST', body: fd });
+          proof = { key: r.key, preview: r.preview };
+        } catch (e) { console.error(e); /* bestellen kan ook zonder proefbeeld */ }
+        addBtn.disabled = false;
+      }
       const fields = {};
       for (const f of p.fields) {
         const val = st.fields[f.id];
         if (f.type === 'image') { if (val && val.key) fields[f.id] = { key: val.key, name: val.name, preview: val.preview }; }
         else if (val && val.trim()) fields[f.id] = val.trim();
       }
-      const line = { id: st.editId || Math.random().toString(36).slice(2, 10), slug: p.slug, qty: st.qty, variants: { ...st.variants }, fields, title: p.title, image: p.images[0] || '', unit_incl: unit() };
+      const line = { id: st.editId || Math.random().toString(36).slice(2, 10), slug: p.slug, qty: st.qty, variants: { ...st.variants }, fields, title: p.title, image: (proof && proof.preview) || p.images[0] || '', unit_incl: unit() };
+      if (D) { line.design = JSON.parse(JSON.stringify(st.design)); if (proof) line.proof = proof; }
       const c = cart();
       const i = c.findIndex((x) => x.id === line.id);
       if (i >= 0) c[i] = line; else c.push(line);
@@ -223,6 +254,18 @@
       closeAll();
       if (st.editId) openCart(); else toast(`${p.title} zit in je winkelmand`);
     };
+    if (D) {
+      dz = window.APDesigner.mount(el.querySelector('#dz'), {
+        product: p, st, maxMb: cat.settings.max_upload_mb, toast,
+        upload: (file) => { const fd = new FormData(); fd.append('file', file); return api('/api/upload', { method: 'POST', body: fd }); },
+        onChange: () => { syncDesign(); refresh(); },
+      });
+      syncDesign();
+      el.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => {
+        el.querySelectorAll('[data-mode]').forEach((x) => x.classList.toggle('on', x === b));
+        el.querySelector('#dz').hidden = b.dataset.mode !== 'design'; el.querySelector('.pd-photos').hidden = b.dataset.mode === 'design';
+      }));
+    }
     refresh();
     openSheet(el);
     if (!preset) history.replaceState(null, '', `${location.pathname}?p=${encodeURIComponent(slug)}${location.hash}`);
@@ -255,7 +298,7 @@
       el.innerHTML = `<button class="x-btn" aria-label="Sluiten">×</button>
         <div class="cart-head"><h2>Winkelmand</h2><p class="muted small">${c.length ? `${c.reduce((s, l) => s + l.qty, 0)} artikel(en)` : ''}</p></div>
         <div class="cart-items">${c.length ? c.map((l) => `<div class="c-item" data-id="${esc(l.id)}">
-            <img src="${esc(img(l.image))}" alt="">
+            <img src="${esc(img(l.image))}" alt=""${l.proof ? ' class="proof"' : ''}>
             <div><h4>${esc(l.title)}</h4><div class="s">${esc(lineSummary(l))}</div>
               <div style="margin-top:6px"><button class="link-btn edit">Aanpassen</button> &nbsp; <button class="link-btn del">Verwijderen</button></div></div>
             <div class="r"><strong>${eur(l.unit_incl * l.qty)}</strong>
@@ -297,16 +340,21 @@
     refreshCart();
   }
 
-  const toItem = (l) => ({ slug: l.slug, qty: l.qty, variants: l.variants, fields: Object.fromEntries(Object.entries(l.fields || {}).map(([k, v]) => [k, typeof v === 'string' ? v : { key: v.key, name: v.name }])) });
+  const toItem = (l) => ({
+    slug: l.slug, qty: l.qty, variants: l.variants,
+    fields: Object.fromEntries(Object.entries(l.fields || {}).map(([k, v]) => [k, typeof v === 'string' ? v : { key: v.key, name: v.name }])),
+    ...(l.design && window.APDesigner ? { design: window.APDesigner.clean(l.design) } : {}),
+    ...(l.proof ? { proof: { key: l.proof.key } } : {}),
+  });
 
   /* ---------- productkaarten ---------- */
   function cardHtml(p) {
     const from = p.variants.some((v) => v.values.some((x) => x.extra)) || p.fields.some((f) => f.extra && f.required);
     return `<button class="p-card${p.sold_out ? ' sold' : ''}" data-slug="${esc(p.slug)}" aria-label="${esc(p.title)}, ${eur(p.price)}">
       <div class="ph"><img loading="lazy" src="${esc(img(p.images[0]))}" alt=""></div>
-      ${p.sold_out ? '<span class="tag">Uitverkocht</span>' : p.fields.length ? '<span class="tag">Personaliseerbaar</span>' : ''}
+      ${p.sold_out ? '<span class="tag">Uitverkocht</span>' : p.designer ? '<span class="tag">✦ Ontwerp zelf</span>' : p.fields.length ? '<span class="tag">Personaliseerbaar</span>' : ''}
       <div class="body"><span class="cat">${esc(p.category)}</span><h3>${esc(p.title)}</h3><p>${esc(p.short)}</p>
-        <div class="foot"><span class="price">${from ? '<small>vanaf</small>' : ''}${eur(p.price)}</span><span class="go">${p.fields.length ? 'Personaliseer →' : 'Bekijk →'}</span></div></div></button>`;
+        <div class="foot"><span class="price">${from ? '<small>vanaf</small>' : ''}${eur(p.price)}</span><span class="go">${p.designer ? 'Ontwerp →' : p.fields.length ? 'Personaliseer →' : 'Bekijk →'}</span></div></div></button>`;
   }
 
   /* ---------- opstart ---------- */

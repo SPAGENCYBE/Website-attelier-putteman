@@ -215,6 +215,7 @@ async function handleCheckout(req, env) {
   }
   for (const l of priced.lines) {
     for (const x of l.personalization) if (x.type === 'image') x.url = await fileUrl(env, x.key);
+    if (l.proof) l.proof.url = await fileUrl(env, l.proof.key);
   }
 
   const d = new Date();
@@ -313,7 +314,7 @@ const STATUS_NL = {
   payment_failed: 'Betaling mislukt', cancelled: 'Geannuleerd',
 };
 
-const publicLines = (o) => o.lines.map((l) => ({ slug: l.slug, title: l.title, summary: l.summary, amount: l.amount, incl: l.incl }));
+const publicLines = (o) => o.lines.map((l) => ({ slug: l.slug, title: l.title, summary: l.summary, amount: l.amount, incl: l.incl, proof: l.proof ? l.proof.url : null }));
 
 async function handleOrderStatus(env, id, url) {
   const order = await getOrder(env, id);
@@ -330,8 +331,8 @@ async function accountOrder(o) {
     id: o.id, token: o.token, created_at: o.created_at, status: o.status,
     status_label: STATUS_NL[o.status] || o.status, tracking_url: o.tracking_url || null,
     totals: o.totals, invoice_no: o.invoice_no || null,
-    lines: o.lines.map((l) => ({ slug: l.slug, title: l.title, summary: l.summary, amount: l.amount, incl: l.incl,
-      reorder: { slug: l.slug, qty: l.amount, variants: Object.fromEntries((l.variants || []).map((v) => [v.name, v.value])),
+    lines: o.lines.map((l) => ({ slug: l.slug, title: l.title, summary: l.summary, amount: l.amount, incl: l.incl, proof: l.proof ? l.proof.url : null,
+      reorder: { slug: l.slug, qty: l.amount, design: l.design || null, proof: l.proof ? { key: l.proof.key, preview: l.proof.url } : null, variants: Object.fromEntries((l.variants || []).map((v) => [v.name, v.value])),
         fields: Object.fromEntries((l.personalization || []).map((x) => [x.id, x.type === 'image' ? { key: x.key, name: x.name } : x.value])) } })),
     payment: o.status === 'awaiting_transfer' ? { ...o.payment, amount: o.totals.total_incl } : null,
   };
@@ -389,7 +390,8 @@ async function adminOrders(env) {
       reference: o.payment && o.payment.reference ? o.payment.reference : null,
       remarks: o.remarks || '', tracking_url: o.tracking_url || null, invoice_no: o.invoice_no || null,
       lines: await Promise.all(o.lines.map(async (l) => ({
-        title: l.title, amount: l.amount, incl: l.incl, variants: l.variants,
+        title: l.title, amount: l.amount, incl: l.incl, variants: l.variants, design: l.design || null,
+        proof: l.proof ? await fileUrl(env, l.proof.key) : null,
         personalization: await Promise.all((l.personalization || []).map(async (x) => (x.type === 'image' ? { ...x, url: await fileUrl(env, x.key) } : x))),
       }))),
       total_incl: o.totals.total_incl,
@@ -454,7 +456,7 @@ export default {
     const p = url.pathname;
     try {
       if (p === '/admin') return new Response(adminPage(env), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
-      if (p.startsWith('/api/files/')) return await handleFile(env, p.slice('/api/files/'.length), url);
+      if (p.startsWith('/api/files/')) { const r = await handleFile(env, p.slice('/api/files/'.length), url); for (const [k, v] of Object.entries(h)) r.headers.set(k, v); return r; }
       if (p.startsWith('/api/pimg/')) return await handleProductImage(env, p.slice('/api/pimg/'.length));
       if (/^\/api\/order\/[^/]+\/invoice$/.test(p)) return await handleInvoice(env, p.split('/')[3], url);
       let res;

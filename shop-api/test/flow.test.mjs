@@ -54,8 +54,10 @@ assert.equal((await call('GET', `/api/files/${logo.key}?sig=fout`)).status, 403)
 
 // 3. offerte: validatie
 const shirt = { slug: 't-shirt-eigen-tekst', qty: 2, variants: { Maat: 'XXL', Kleur: 'Zwart' }, fields: { front: 'Team Wieze', logo } };
-r = await call('POST', '/api/quote', { items: [{ ...shirt, fields: { logo } }] });
-assert.equal(r.status, 400); assert.match(r.data.error, /Tekst voorkant/);
+r = await call('POST', '/api/quote', { items: [{ ...shirt, fields: {} }] });
+assert.equal(r.status, 400); assert.match(r.data.error, /tekst of afbeelding/);
+r = await call('POST', '/api/quote', { items: [{ slug: 'mok-met-foto', qty: 1, fields: { text: 'Hoi' } }] });
+assert.match(r.data.error, /Jouw foto/);
 r = await call('POST', '/api/quote', { items: [{ ...shirt, variants: { Maat: 'XXL' } }] });
 assert.match(r.data.error, /kleur/);
 r = await call('POST', '/api/quote', { items: [{ ...shirt, fields: { front: 'x'.repeat(41) } }] });
@@ -69,6 +71,19 @@ assert.equal(r.data.totals.shipping_incl, 0);
 assert.equal(r.data.totals.vat, 0);
 r = await call('POST', '/api/quote', { items: [{ slug: 'draagtas-met-naam', qty: 1, variants: { Kleur: 'Zwart' }, fields: { text: 'Loïc' } }] });
 assert.equal(r.data.totals.total_incl, 23.9); // 16.95 + 6.95
+
+// 3b. live ontwerp: velden volgen uit het ontwerp, browser kan prijs niet ontlopen
+const pf = new FormData(); pf.append('file', new File([new Uint8Array([137, 80, 78, 71])], 'ontwerp.png', { type: 'image/png' }));
+const proof = (await call('POST', '/api/upload', pf)).data;
+const designed = { slug: 't-shirt-eigen-tekst', qty: 1, variants: { Maat: 'M', Kleur: 'Zwart' }, fields: { front: 'genegeerd' }, proof: { key: proof.key },
+  design: { sides: { front: { text: { value: '  Team   Wieze ', font: 'Pacifico', color: '#FFA239', size: 0.2, x: 0.5, y: 0.3 }, image: { key: logo.key, name: 'logo.png', x: 0.5, y: 0.7, scale: 0.4 } },
+    back: { text: { value: 'Carlos 7', font: 'Comic Sans', color: 'rood', size: 9, x: -1, y: 2 } } } } };
+r = await call('POST', '/api/quote', { items: [designed] });
+assert.equal(r.status, 200, JSON.stringify(r.data));
+assert.equal(r.data.lines[0].unit_incl, 19.95 + 5 + 3); // achterkant + logo
+assert.match(r.data.lines[0].summary, /"Team Wieze"/);
+r = await call('POST', '/api/quote', { items: [{ ...designed, design: { sides: {} } }] });
+assert.match(r.data.error, /tekst of afbeelding/);
 
 // 4. afrekenen + Mollie
 const customer = { email: 'klant@test.be', phone: '0470' };
@@ -93,6 +108,9 @@ assert.equal(inv.get('invoice:counter:1045487873:2026'), '8');
 assert.equal(order.totals.shipping_id, 'pickup');
 assert.equal(mails.length, 2);
 assert.match(mails[1].html, /Team Wieze/);
+{ // ontwerp-bestelling apart
+  const o2 = await call('POST', '/api/quote', { items: [designed] }); assert.equal(o2.status, 200);
+}
 assert.match(mails[1].html, /AFHALEN/);
 // tweede webhook doet niets
 await worker.fetch(new Request('https://api.test/api/mollie/webhook', { method: 'POST', body: wf }), env);
@@ -108,11 +126,24 @@ assert.match(r.text, /Atelier <span>Putteman/);
 assert.match(r.text, /Afhalen in Wieze/);
 assert.doesNotMatch(r.text, /SP Reclamebureau/);
 
+// 6b. ontwerp opgeslagen bij bestelling
+payment = null;
+r = await call('POST', '/api/checkout', { items: [designed], customer, address, accept_terms: true });
+const o3 = JSON.parse(kv.get(`order:${r.data.order_id}`));
+assert.equal(o3.lines[0].design.sides.front.text.font, 'Pacifico');
+assert.equal(o3.lines[0].design.sides.front.text.color, '#ffa239');
+assert.equal(o3.lines[0].design.sides.back.text.font, 'Inter');
+assert.equal(o3.lines[0].design.sides.back.text.size, 0.5);
+assert.ok(o3.lines[0].proof.url.includes(proof.key));
+const fr = await call('GET', new URL(o3.lines[0].proof.url).pathname + new URL(o3.lines[0].proof.url).search);
+assert.equal(fr.headers.get('Access-Control-Allow-Origin'), 'https://www.atelier-putteman.be');
+
 // 7. beheer
 assert.equal((await call('GET', '/api/admin/orders')).status, 403);
 const A = { Authorization: 'Admin adm' };
 r = await call('GET', '/api/admin/orders', null, A);
-assert.equal(r.data.orders[0].id, id);
+assert.ok(r.data.orders.some((o) => o.id === id));
+assert.ok(r.data.orders.find((o) => o.lines[0].proof).lines[0].design);
 assert.ok(r.data.orders[0].lines[0].personalization.find((x) => x.type === 'image').url);
 r = await call('POST', '/api/admin/status', { order: id, status: 'ready_pickup' }, A);
 assert.equal(r.data.status, 'ready_pickup');

@@ -31,6 +31,7 @@ label{font-size:12px;color:var(--m);font-weight:700;display:block;margin:8px 0 4
 .sub{border:1px dashed var(--l);border-radius:12px;padding:10px;margin:8px 0}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap}.thumbs div{position:relative}.thumbs img{width:90px;height:90px;object-fit:cover;border-radius:8px}
 .thumbs button{position:absolute;top:2px;right:2px;padding:2px 7px;font-size:12px}
+.proof{float:right;width:120px;height:120px;object-fit:contain;border-radius:10px;background:#f3efe6;margin:0 0 8px 12px}
 .err{color:#ffb4b4}.ok{color:#a7f3a0}#login{max-width:380px;margin:80px auto}
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 </style></head><body>
@@ -65,8 +66,8 @@ function renderOrders(){
     return '<div class="card"><div class="row"><strong>'+esc(o.id)+' · '+eur(o.total_incl)+'</strong><span class="badge b-'+esc(o.status)+'">'+esc(o.status_label)+'</span></div>'
     +'<div class="muted">'+new Date(o.created_at).toLocaleString('nl-BE')+' · '+esc(o.name)+' · <a style="color:inherit" href="mailto:'+esc(o.email)+'">'+esc(o.email)+'</a>'+(o.phone?' · '+esc(o.phone):'')+'</div>'
     +'<div class="muted">'+(o.pickup?'<b style="color:var(--o)">AFHALEN</b>':'Verzenden: '+esc(o.address))+(o.reference?' · mededeling <b>'+esc(o.reference)+'</b>':'')+'</div>'
-    +'<ul class="lines">'+o.lines.map(l=>'<li><b>'+l.amount+' × '+esc(l.title)+'</b> '+(l.variants||[]).map(v=>esc(v.name)+': '+esc(v.value)).join(' · ')
-      +'<div class="pers">'+(l.personalization||[]).map(x=>x.type==='image'?'<a href="'+esc(x.url)+'" target="_blank" style="color:inherit">'+(/\\.(jpg|png)$/.test(x.key)?'<img src="'+esc(x.url)+'">':'')+esc(x.label)+': '+esc(x.name)+' ⤓</a>':esc(x.label)+': <b>“'+esc(x.value)+'”</b>').join('<br>')+'</div></li>').join('')+'</ul>'
+    +'<ul class="lines">'+o.lines.map(l=>'<li>'+(l.proof?'<a href="'+esc(l.proof)+'" target="_blank"><img class="proof" src="'+esc(l.proof)+'" alt="Ontwerp"></a>':'')+'<b>'+l.amount+' × '+esc(l.title)+'</b> '+(l.variants||[]).map(v=>esc(v.name)+': '+esc(v.value)).join(' · ')
+      +'<div class="pers">'+(l.personalization||[]).map(x=>x.type==='image'?'<a href="'+esc(x.url)+'" target="_blank" style="color:inherit">'+(/\\.(jpg|png)$/.test(x.key)?'<img src="'+esc(x.url)+'">':'')+esc(x.label)+': '+esc(x.name)+' ⤓</a>':esc(x.label)+': <b>“'+esc(x.value)+'”</b>').join('<br>')+(l.design?'<div class="muted" style="font-size:13px">'+Object.entries(l.design.sides).map(([k,d])=>esc(({front:'Voorkant',back:'Achterkant'})[k]||k)+': '+(d.text?'tekst in '+esc(d.text.font)+' <span style="display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:middle;background:'+esc(d.text.color)+'"></span> '+esc(d.text.color):'')+(d.image?(d.text?' + ':'')+'afbeelding':'')).join(' · ')+'</div>':'')+'</div><div style="clear:both"></div></li>').join('')+'</ul>'
     +(o.remarks?'<p class="pers">Opmerking: '+esc(o.remarks)+'</p>':'')
     +'<div class="row"><span>'+(o.invoice_no?'<a class="btn sec" style="background:transparent;color:var(--w);border:1px solid var(--l)" target="_blank" href="/api/order/'+esc(o.id)+'/invoice?t='+esc(o.token)+'">Factuur '+esc(o.invoice_no)+'</a>':'<a class="muted" target="_blank" href="/api/order/'+esc(o.id)+'/invoice?t='+esc(o.token)+'">Bestelbevestiging</a>')+'</span><span>'
     +(o.status==='awaiting_transfer'?'<button data-id="'+esc(o.id)+'" data-s="paid">Betaling ontvangen</button> ':'')
@@ -106,6 +107,8 @@ function edit(i){cur=i;const p=CAT.products[i];
     +'<div><label>Max. tekens</label><input type="number" data-f2="'+j+'" data-fk="max" value="'+f.max+'"></div><div><label>Meerprijs (€)</label><input type="number" step="0.01" data-f2="'+j+'" data-fk="extra" value="'+f.extra+'"></div></div>'
     +'<label>Hulptekst</label><input data-f2="'+j+'" data-fk="help" value="'+esc(f.help)+'"><p><button class="del" data-rmf="'+j+'">Verwijder veld</button></p></div>').join('')
   +'<button class="sec" id="addf">+ Personalisatieveld toevoegen</button>'
+  +'<h3>Live ontwerper</h3><p class="muted" style="font-size:13px">Klanten ontwerpen dit artikel zelf op een voorbeeld. Sjabloon: tshirt, hoodie, mok, draagtas of pet. Kleuren: kleurnaam = hexcode (dezelfde namen als bij de keuze "Kleur"). Laat leeg om de ontwerper uit te zetten.</p>'
+  +'<label>Ontwerper (instellingen)</label><textarea rows="8" id="pdesign" style="font-family:monospace;font-size:12px">'+esc(p.designer?JSON.stringify(p.designer,null,1):'')+'</textarea>'
   +'<p class="row"><button class="del" id="pdel">Product verwijderen</button><span><span id="pmsg"></span> <button id="psave2">Opslaan</button></span></p></div>';
   const P=()=>CAT.products[cur];
   $('#pedit').querySelectorAll('[data-k]').forEach(el=>el.oninput=el.onchange=()=>{const k=el.dataset.k;let v=el.value;if(k==='price')v=Number(v);if(k==='max_qty')v=Number(v);if(k==='stock')v=v===''?null:Number(v);if(k==='active')v=v==='1';P()[k]=v;});
@@ -118,6 +121,7 @@ function edit(i){cur=i;const p=CAT.products[i];
   $('#addf').onclick=()=>{P().fields.push({id:'veld'+(P().fields.length+1),label:'Tekst',type:'text',required:false,max:40,extra:0,help:''});edit(cur);};
   $('#pback').onclick=async()=>{await loadProducts();$('#pedit').innerHTML='';$('#plist').hidden=false;$('#padd').hidden=false;};
   $('#pdel').onclick=()=>{if(!confirm('Product "'+P().title+'" verwijderen?'))return;CAT.products.splice(cur,1);save(true);};
+  $('#pdesign').oninput=()=>{const v=$('#pdesign').value.trim();try{P().designer=v?JSON.parse(v):null;$('#pdesign').style.borderColor='';}catch{$('#pdesign').style.borderColor='#ff8080';}};
   $('#psave').onclick=$('#psave2').onclick=()=>save(false);
   $('#pimg').onchange=async e=>{for(const file of e.target.files){$('#pimgs').textContent='Opladen…';const fd=new FormData();fd.append('file',file);try{const r=await api('/api/admin/image',{method:'POST',body:fd});P().images.push(r.url);}catch(err){alert(err.message);}}edit(cur);};
 }

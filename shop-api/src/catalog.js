@@ -29,8 +29,16 @@ export const SEED = {
         { name: 'Maat', values: sizes(2) },
         { name: 'Kleur', values: colors(['Naturel', 'Wit', 'Zwart', 'Olijfgroen']) },
       ],
+      designer: {
+        template: 'tshirt', color_variant: 'Kleur', require_any: true,
+        colors: { Naturel: '#e8e0cc', Wit: '#f7f6f2', Zwart: '#1d1d1b', Olijfgroen: '#4e513f' },
+        sides: [
+          { id: 'front', label: 'Voorkant', text_field: 'front', image_field: 'logo' },
+          { id: 'back', label: 'Achterkant', text_field: 'back' },
+        ],
+      },
       fields: [
-        { id: 'front', label: 'Tekst voorkant', type: 'text', required: true, max: 40, extra: 0, help: 'Bijvoorbeeld een naam of korte slogan.' },
+        { id: 'front', label: 'Tekst voorkant', type: 'text', required: false, max: 40, extra: 0, help: 'Bijvoorbeeld een naam of korte slogan.' },
         { id: 'back', label: 'Tekst achterkant', type: 'text', required: false, max: 40, extra: 5, help: '' },
         { id: 'logo', label: 'Eigen logo of foto', type: 'image', required: false, extra: 3, help: 'PNG of JPG, liefst met transparante achtergrond.' },
       ],
@@ -48,6 +56,14 @@ export const SEED = {
         { name: 'Maat', values: sizes(3) },
         { name: 'Kleur', values: colors(['Olijfgroen', 'Zwart', 'Navy', 'Grijs']) },
       ],
+      designer: {
+        template: 'hoodie', color_variant: 'Kleur', require_any: true,
+        colors: { Olijfgroen: '#3f4433', Zwart: '#1d1d1b', Navy: '#1f2a44', Grijs: '#8c8f93' },
+        sides: [
+          { id: 'front', label: 'Borst', text_field: 'front', image_field: 'logo' },
+          { id: 'back', label: 'Rug', text_field: 'back' },
+        ],
+      },
       fields: [
         { id: 'front', label: 'Tekst op de borst', type: 'text', required: false, max: 30, extra: 0, help: '' },
         { id: 'logo', label: 'Logo of foto', type: 'image', required: false, extra: 0, help: '' },
@@ -64,6 +80,11 @@ export const SEED = {
       images: ['assets/img/shop/mok.jpg'],
       active: true, stock: null, lead_time: '3 à 5 werkdagen', max_qty: 50,
       variants: [],
+      designer: {
+        template: 'mok', color_variant: null, require_any: true,
+        colors: { _: '#f7f6f2' },
+        sides: [{ id: 'front', label: 'Mok', text_field: 'text', image_field: 'photo' }],
+      },
       fields: [
         { id: 'photo', label: 'Jouw foto', type: 'image', required: true, extra: 0, help: 'JPG of PNG, zo scherp mogelijk.' },
         { id: 'text', label: 'Tekst op de mok', type: 'text', required: false, max: 30, extra: 0, help: '' },
@@ -79,6 +100,11 @@ export const SEED = {
       images: ['assets/img/shop/draagtas.jpg'],
       active: true, stock: null, lead_time: '5 à 7 werkdagen', max_qty: 100,
       variants: [{ name: 'Kleur', values: colors(['Naturel', 'Zwart']) }],
+      designer: {
+        template: 'draagtas', color_variant: 'Kleur', require_any: true,
+        colors: { Naturel: '#e8dcc2', Zwart: '#1d1d1b' },
+        sides: [{ id: 'front', label: 'Tas', text_field: 'text', image_field: 'logo' }],
+      },
       fields: [
         { id: 'text', label: 'Tekst op de tas', type: 'text', required: false, max: 30, extra: 0, help: '' },
         { id: 'logo', label: 'Logo of tekening', type: 'image', required: false, extra: 0, help: 'Vul een tekst in, laad een logo op, of allebei.' },
@@ -94,6 +120,11 @@ export const SEED = {
       images: ['assets/img/shop/pet.jpg'],
       active: true, stock: null, lead_time: '7 à 10 werkdagen', max_qty: 100,
       variants: [{ name: 'Kleur', values: colors(['Beige / groen', 'Zwart', 'Navy']) }],
+      designer: {
+        template: 'pet', color_variant: 'Kleur', require_any: true,
+        colors: { 'Beige / groen': '#d9cdb3|#3f4433', Zwart: '#1d1d1b|#1d1d1b', Navy: '#1f2a44|#1f2a44' },
+        sides: [{ id: 'front', label: 'Voorkant', text_field: 'text', image_field: 'logo' }],
+      },
       fields: [
         { id: 'logo', label: 'Jouw logo', type: 'image', required: false, extra: 0, help: '' },
         { id: 'text', label: 'Of initialen / korte tekst', type: 'text', required: false, max: 12, extra: 0, help: '' },
@@ -103,6 +134,30 @@ export const SEED = {
 };
 
 const SLUG = /^[a-z0-9-]{2,60}$/;
+export const TEMPLATES = ['tshirt', 'hoodie', 'mok', 'draagtas', 'pet'];
+export const FONTS = ['Inter', 'Playfair Display', 'Bebas Neue', 'Pacifico', 'Caveat'];
+const HEX = /^#[0-9a-f]{6}$/i;
+
+function cleanDesigner(d, fields, variants) {
+  if (!d || !TEMPLATES.includes(d.template)) return null;
+  const ids = new Set(fields.map((f) => f.id));
+  const kind = (id) => (fields.find((f) => f.id === id) || {}).type;
+  const colors = {};
+  for (const [k, v] of Object.entries(d.colors || {}).slice(0, 30)) {
+    const parts = String(v).split('|').map((x) => x.trim());
+    if (parts.every((x) => HEX.test(x))) colors[String(k).slice(0, 40)] = parts.slice(0, 2).join('|');
+  }
+  const cv = typeof d.color_variant === 'string' && variants.some((v) => v.name === d.color_variant) ? d.color_variant : null;
+  const sides = (Array.isArray(d.sides) ? d.sides : []).slice(0, 4).map((x, i) => ({
+    id: s(x.id, 20).toLowerCase().replace(/[^a-z0-9_]/g, '') || `kant${i + 1}`,
+    label: s(x.label, 30) || 'Ontwerp',
+    text_field: ids.has(x.text_field) && kind(x.text_field) !== 'image' ? x.text_field : null,
+    image_field: ids.has(x.image_field) && kind(x.image_field) === 'image' ? x.image_field : null,
+  })).filter((x) => x.text_field || x.image_field);
+  if (!sides.length) return null;
+  return { template: d.template, color_variant: cv, colors, require_any: !!d.require_any, sides };
+}
+
 const n2 = (v) => Math.round(Math.max(0, Number(v) || 0) * 100) / 100;
 const s = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -134,7 +189,15 @@ export function cleanCatalog(input) {
         name: s(v.name, 40) || 'Keuze',
         values: (Array.isArray(v.values) ? v.values : []).slice(0, 30).map((x) => ({ label: s(x.label, 40), extra: n2(x.extra) })).filter((x) => x.label),
       })).filter((v) => v.values.length),
-      fields: (Array.isArray(p.fields) ? p.fields : []).slice(0, 8).map((f, j) => {
+      fields: cleanFields(p.fields, fieldIds),
+    };
+  }).map((p, i) => ({ ...p, designer: cleanDesigner(input.products[i].designer, p.fields, p.variants) }));
+  const categories = [...new Set([...(Array.isArray(input.categories) ? input.categories.map((c) => s(c, 40)).filter(Boolean) : []), ...products.map((p) => p.category).filter(Boolean)])];
+  return { categories, products };
+}
+
+function cleanFields(list, fieldIds) {
+  return (Array.isArray(list) ? list : []).slice(0, 8).map((f, j) => {
         let id = s(f.id, 30).toLowerCase().replace(/[^a-z0-9_]/g, '') || `veld${j + 1}`;
         while (fieldIds.has(id)) id += 'x';
         fieldIds.add(id);
@@ -147,11 +210,7 @@ export function cleanCatalog(input) {
           extra: n2(f.extra),
           help: s(f.help, 160),
         };
-      }),
-    };
   });
-  const categories = [...new Set([...(Array.isArray(input.categories) ? input.categories.map((c) => s(c, 40)).filter(Boolean) : []), ...products.map((p) => p.category).filter(Boolean)])];
-  return { categories, products };
 }
 
 export async function getCatalog(env) {
@@ -177,12 +236,46 @@ export async function publicCatalog(env) {
  * item = { slug, qty, variants: {Maat: "M"}, fields: {front: "Tekst", logo: {key, name}} }
  * hasFile(key) -> bool  (controle of een geüpload bestand bestaat)
  */
-export async function priceLine(cat, item, hasFile) {
+export async function priceLine(cat, itemIn, hasFile) {
+  let item = itemIn;
   const p = cat.products.find((x) => x.slug === (item && item.slug) && x.active);
   if (!p) throw new Error('Een product in je winkelmand bestaat niet meer');
   const qty = Math.floor(Number(item.qty));
   if (!(qty >= 1 && qty <= p.max_qty)) throw new Error(`${p.title}: kies een aantal tussen 1 en ${p.max_qty}`);
   if (p.stock !== null && qty > p.stock) throw new Error(p.stock > 0 ? `${p.title}: nog ${p.stock} op voorraad` : `${p.title} is uitverkocht`);
+  // Live ontwerp: de velden volgen uit het ontwerp (de browser kan ze niet los vervalsen)
+  let design = null, proof = null;
+  if (p.designer && item.design && typeof item.design === 'object') {
+    design = { sides: {} };
+    const fields = { ...(item.fields || {}) };
+    const num = (v, lo, hi) => Math.min(hi, Math.max(lo, Number(v) || 0));
+    for (const side of p.designer.sides) {
+      const src = item.design.sides && item.design.sides[side.id];
+      const out = {};
+      if (side.text_field) delete fields[side.text_field];
+      if (side.image_field) delete fields[side.image_field];
+      const t = src && src.text;
+      if (side.text_field && t && typeof t.value === 'string' && t.value.trim()) {
+        out.text = {
+          value: t.value.trim().replace(/\s+/g, ' '),
+          font: FONTS.includes(t.font) ? t.font : FONTS[0],
+          color: HEX.test(t.color) ? t.color.toLowerCase() : '#111111',
+          size: num(t.size, 0.04, 0.5), x: num(t.x, 0, 1), y: num(t.y, 0, 1),
+        };
+        fields[side.text_field] = out.text.value;
+      }
+      const im = src && src.image;
+      if (side.image_field && im && typeof im.key === 'string' && im.key) {
+        out.image = { key: im.key, name: s(im.name, 200), x: num(im.x, 0, 1), y: num(im.y, 0, 1), scale: num(im.scale, 0.1, 1) };
+        fields[side.image_field] = { key: im.key, name: out.image.name };
+      }
+      if (out.text || out.image) design.sides[side.id] = out;
+    }
+    if (p.designer.require_any && !Object.keys(design.sides).length) throw new Error(`${p.title}: voeg een tekst of afbeelding toe aan je ontwerp`);
+    item = { ...item, fields };
+    const pk = item.proof && typeof item.proof.key === 'string' ? item.proof.key : '';
+    if (pk && /\.png$/.test(pk) && (await hasFile(pk))) proof = { key: pk };
+  }
   let unit = p.price;
   const chosen = [];
   for (const v of p.variants) {
@@ -214,6 +307,7 @@ export async function priceLine(cat, item, hasFile) {
     }
     unit += f.extra;
   }
+  if (p.designer && p.designer.require_any && !pers.length) throw new Error(`${p.title}: voeg een tekst of afbeelding toe aan je ontwerp`);
   unit = Math.round(unit * 100) / 100;
   return {
     slug: p.slug,
@@ -223,6 +317,8 @@ export async function priceLine(cat, item, hasFile) {
     incl: Math.round(unit * qty * 100) / 100,
     variants: chosen,
     personalization: pers,
+    ...(design ? { design } : {}),
+    ...(proof ? { proof } : {}),
     summary: [...chosen.map((c) => `${c.name}: ${c.value}`), ...pers.map((x) => (x.type === 'image' ? `${x.label}: bestand ${x.name}` : `${x.label}: "${x.value}"`))].join(' · ').slice(0, 500),
     lead_time: p.lead_time,
   };

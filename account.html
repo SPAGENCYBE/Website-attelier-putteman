@@ -17,9 +17,7 @@
   <meta property="og:title" content="Mijn account | Atelier Putteman">
   <meta property="og:description" content="Je bestellingen, facturen en gegevens bij Atelier Putteman.">
   <meta property="og:image" content="https://www.atelier-putteman.be/assets/img/shop/hoodie.jpg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/fonts.css">
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/shop.css">
 </head>
@@ -86,6 +84,7 @@
       <span><a href="winkel.html">Webshop</a> · <a href="algemene-voorwaarden.html">Algemene voorwaarden</a> · <a href="privacyverklaring.html">Privacy</a> · <a href="mailto:info@atelier-putteman.be">info@atelier-putteman.be</a></span>
     </div>
   </footer>
+  <script src="assets/js/designer.js"></script>
   <script src="assets/js/shop.js"></script>
   <script>
   (() => {
@@ -143,7 +142,7 @@
         const { orders } = await S.api('/api/account/orders');
         $('#orders').innerHTML = orders.length ? orders.map((o, i) => `<div class="order-card">
           <div class="top"><strong>${S.esc(o.id)} · ${new Date(o.created_at).toLocaleDateString('nl-BE')}</strong><span class="badge ${['ready_pickup','shipped'].includes(o.status) ? 'hot' : ''}">${S.esc(o.status_label)}</span></div>
-          <ul>${o.lines.map((l) => `<li>${l.amount} × ${S.esc(l.title)} — ${S.eur(l.incl)}<small>${S.esc(l.summary)}</small></li>`).join('')}</ul>
+          <ul>${o.lines.map((l) => `<li>${l.proof ? `<img src="${S.esc(l.proof)}" alt="Ontwerp" style="float:right;width:72px;height:72px;object-fit:contain;border-radius:10px;background:#f3efe6;margin-left:10px">` : ''}${l.amount} × ${S.esc(l.title)} — ${S.eur(l.incl)}<small>${S.esc(l.summary)}</small></li>`).join('')}</ul>
           <div class="actions"><span class="muted" style="margin-right:auto">Totaal ${S.eur(o.totals.total_incl)}</span>
             ${o.tracking_url ? `<a class="btn secondary small-btn" target="_blank" rel="noopener" href="${S.esc(o.tracking_url)}">Volg pakket</a>` : ''}
             <a class="btn secondary small-btn" target="_blank" href="${S.API}/api/order/${encodeURIComponent(o.id)}/invoice?t=${encodeURIComponent(o.token)}">${o.invoice_no ? 'Factuur ' + S.esc(o.invoice_no) : 'Bestelbevestiging'}</a>
@@ -153,7 +152,7 @@
           const cat = await S.catalog(); const o = orders[+b.dataset.re]; const c = S.cart(); let n = 0;
           for (const l of o.lines) {
             const p = cat.products.find((x) => x.slug === l.slug); if (!p) continue;
-            c.push({ id: Math.random().toString(36).slice(2, 10), slug: p.slug, qty: l.reorder.qty, variants: l.reorder.variants, fields: l.reorder.fields, title: p.title, image: p.images[0] || '', unit_incl: l.incl / l.amount }); n++;
+            c.push({ id: Math.random().toString(36).slice(2, 10), slug: p.slug, qty: l.reorder.qty, variants: l.reorder.variants, fields: l.reorder.fields, title: p.title, image: (l.reorder.proof && l.reorder.proof.preview) || p.images[0] || '', unit_incl: l.incl / l.amount, ...(l.reorder.design ? { design: l.reorder.design } : {}), ...(l.reorder.proof ? { proof: l.reorder.proof } : {}) }); n++;
           }
           S.setCart(c); n ? S.openCart() : S.toast('Deze artikelen zijn niet meer beschikbaar.');
         }));
