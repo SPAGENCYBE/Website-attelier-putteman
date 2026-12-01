@@ -1,0 +1,323 @@
+/* Atelier Putteman — webshop (gedeeld door alle shoppagina's) */
+(() => {
+  const API = ((document.querySelector('meta[name="ap-shop-api"]') || {}).content || '').replace(/\/$/, '');
+  const CART_KEY = 'ap-cart';
+  const TOKEN_KEY = 'ap-token';
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const eur = (n) => '€ ' + Number(n || 0).toFixed(2).replace('.', ',');
+  const img = (u) => (!u ? '' : /^\/api\//.test(u) ? API + u : u);
+
+  const store = {
+    get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* privémodus */ } },
+  };
+  const cart = () => store.get(CART_KEY, []);
+  const setCart = (c) => { store.set(CART_KEY, c); renderBadge(true); };
+  const token = () => { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } };
+
+  async function api(path, opts = {}) {
+    const headers = { ...(opts.headers || {}) };
+    if (opts.json !== undefined) { headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(opts.json); }
+    if (token()) headers.Authorization = 'Bearer ' + token();
+    const r = await fetch(API + path, { method: opts.method || (opts.body ? 'POST' : 'GET'), headers, body: opts.body });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.error || 'Er ging iets mis. Probeer het opnieuw.'); e.status = r.status; throw e; }
+    return j;
+  }
+
+  let CATALOG = null;
+  async function catalog() {
+    if (!CATALOG) CATALOG = api('/api/products').catch((e) => { CATALOG = null; throw e; });
+    return CATALOG;
+  }
+
+  function toast(msg) {
+    let t = $('#apToast');
+    if (!t) { t = document.createElement('div'); t.id = 'apToast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  function renderBadge(bump) {
+    const n = cart().reduce((s, l) => s + (l.qty || 0), 0);
+    document.querySelectorAll('.cart-count').forEach((b) => {
+      b.textContent = n; b.hidden = !n;
+      if (bump) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
+    });
+  }
+
+  /* ---------- overlay-beheer ---------- */
+  let overlay;
+  function ensureOverlay() {
+    if (overlay) return overlay;
+    overlay = document.createElement('div');
+    overlay.className = 'overlay';
+    overlay.addEventListener('click', closeAll);
+    document.body.appendChild(overlay);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
+    return overlay;
+  }
+  let lastFocus = null;
+  function openSheet(el) {
+    ensureOverlay().classList.add('open');
+    lastFocus = document.activeElement;
+    el.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => { const f = el.querySelector('.x-btn'); if (f) f.focus({ preventScroll: true }); }, 60);
+  }
+  function closeAll() {
+    document.querySelectorAll('.sheet.open').forEach((s) => s.classList.remove('open'));
+    if (overlay) overlay.classList.remove('open');
+    document.body.style.overflow = '';
+    if (new URLSearchParams(location.search).has('p')) history.replaceState(null, '', location.pathname + location.hash);
+    if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+  }
+
+  /* ---------- productvenster ---------- */
+  let sheet;
+  function productSheet() {
+    if (sheet) return sheet;
+    sheet = document.createElement('div');
+    sheet.className = 'sheet product-sheet';
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.setAttribute('aria-label', 'Product');
+    document.body.appendChild(sheet);
+    return sheet;
+  }
+
+  async function openProduct(slug, preset) {
+    const cat = await catalog();
+    const p = cat.products.find((x) => x.slug === slug);
+    if (!p) { toast('Dit product is niet (meer) beschikbaar.'); return; }
+    const st = {
+      qty: (preset && preset.qty) || 1,
+      variants: { ...((preset && preset.variants) || {}) },
+      fields: { ...((preset && preset.fields) || {}) },
+      img: 0,
+      editId: preset && preset.id,
+    };
+    for (const v of p.variants) if (!v.values.some((x) => x.label === st.variants[v.name]) && v.values.length === 1) st.variants[v.name] = v.values[0].label;
+    const el = productSheet();
+    const plus = (n) => (n ? `<small>+${eur(n).replace('€ ', '€')}</small>` : '');
+
+    el.innerHTML = `<button class="x-btn" aria-label="Sluiten">×</button>
+      <div class="pd">
+        <div class="pd-gallery">
+          <div class="pd-main"><img alt="${esc(p.title)}" src="${esc(img(p.images[0]))}"></div>
+          ${p.images.length > 1 ? `<div class="pd-thumbs">${p.images.map((u, i) => `<button data-img="${i}" class="${i ? '' : 'on'}" aria-label="Foto ${i + 1}"><img src="${esc(img(u))}" alt=""></button>`).join('')}</div>` : ''}
+        </div>
+        <div class="pd-info">
+          <div class="eyebrow" style="margin:0">${esc(p.category)}</div>
+          <h2>${esc(p.title)}</h2>
+          <p class="pd-desc">${esc(p.description || p.short)}</p>
+          <div class="pd-meta">${p.lead_time ? `<span>Klaar in ${esc(p.lead_time)}</span>` : ''}<span>Met de hand afgewerkt</span>${p.stock !== null && p.stock > 0 && p.stock < 6 ? `<span>Nog ${p.stock} op voorraad</span>` : ''}</div>
+          ${p.variants.map((v) => `<div class="opt-group" data-v="${esc(v.name)}"><div class="opt-label">${esc(v.name)}<small class="v-chosen"></small></div>
+            <div class="opt-row" role="radiogroup" aria-label="${esc(v.name)}">${v.values.map((x) => `<button type="button" role="radio" class="opt" data-val="${esc(x.label)}">${esc(x.label)}${plus(x.extra)}</button>`).join('')}</div></div>`).join('')}
+          ${p.fields.map((f) => `<div class="field" data-f="${esc(f.id)}"><div class="opt-label"><span>${esc(f.label)}${f.required ? ' *' : ''} ${f.extra ? `<small>(+${eur(f.extra)})</small>` : ''}</span>${f.type !== 'image' ? `<small class="cnt"></small>` : '<small>optioneel</small>'.replace('optioneel', f.required ? '' : 'optioneel')}</div>
+            ${f.type === 'image'
+              ? `<label class="drop"><span class="thumb">＋</span><span class="t"><b>Kies een bestand</b><small>JPG, PNG of PDF${f.help ? ' · ' + esc(f.help) : ''}</small></span><input type="file" accept="image/jpeg,image/png,application/pdf"></label>`
+              : f.type === 'textarea'
+                ? `<textarea rows="3" maxlength="${f.max}" placeholder="${esc(f.help || '')}"></textarea>`
+                : `<input type="text" maxlength="${f.max}" placeholder="${esc(f.help || 'Typ hier je tekst')}" autocomplete="off">`}
+            ${f.help && f.type !== 'image' ? '' : ''}</div>`).join('')}
+          <div class="live-price" aria-live="polite"></div>
+          <div class="err-msg" aria-live="assertive"></div>
+          <div class="buy">
+            <div class="qty"><button type="button" data-q="-1" aria-label="Minder">−</button><input type="number" min="1" max="${p.max_qty}" value="${st.qty}" aria-label="Aantal"><button type="button" data-q="1" aria-label="Meer">+</button></div>
+            <button class="btn add" type="button" ${p.sold_out ? 'disabled' : ''}>${p.sold_out ? 'Uitverkocht' : st.editId ? 'Wijziging bewaren' : 'In winkelmand'}</button>
+          </div>
+          <p class="muted small">Twijfel je over je ontwerp? Wij controleren elke personalisatie voor we starten en nemen contact op als er iets niet klopt.</p>
+        </div>
+      </div>`;
+
+    const unit = () => {
+      let u = p.price;
+      for (const v of p.variants) { const x = v.values.find((y) => y.label === st.variants[v.name]); if (x) u += x.extra; }
+      for (const f of p.fields) { const val = st.fields[f.id]; if (val && (typeof val === 'string' ? val.trim() : val.key)) u += f.extra; }
+      return Math.round(u * 100) / 100;
+    };
+    const refresh = () => {
+      el.querySelectorAll('.opt-group').forEach((g) => {
+        const name = g.dataset.v;
+        g.querySelectorAll('.opt').forEach((b) => { const on = b.dataset.val === st.variants[name]; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+        g.querySelector('.v-chosen').textContent = st.variants[name] || '';
+      });
+      const u = unit();
+      el.querySelector('.err-msg').textContent = '';
+      el.querySelector('.live-price').innerHTML = `${eur(u * st.qty)}${st.qty > 1 ? `<small>${st.qty} × ${eur(u)}</small>` : ''}`;
+    };
+    // tekstvelden
+    p.fields.forEach((f) => {
+      const box = el.querySelector(`.field[data-f="${CSS.escape(f.id)}"]`);
+      if (f.type === 'image') {
+        const input = box.querySelector('input'), drop = box.querySelector('.drop');
+        const show = (v) => {
+          drop.querySelector('.thumb').style.backgroundImage = v && v.preview ? `url("${v.preview}")` : '';
+          drop.querySelector('.thumb').textContent = v ? (v.preview ? '' : '✓') : '＋';
+          drop.querySelector('.t').innerHTML = v ? `<b>${esc(v.name)}</b><small><button type="button" class="link-btn rm">Verwijderen</button></small>` : `<b>Kies een bestand</b><small>JPG, PNG of PDF${f.help ? ' · ' + esc(f.help) : ''}</small>`;
+          const rm = drop.querySelector('.rm');
+          if (rm) rm.onclick = (e) => { e.preventDefault(); delete st.fields[f.id]; input.value = ''; show(null); refresh(); };
+        };
+        const upload = async (file) => {
+          if (!file) return;
+          const max = (cat.settings.max_upload_mb || 25) * 1024 * 1024;
+          if (file.size > max) { toast(`Dit bestand is te groot (max. ${cat.settings.max_upload_mb} MB).`); return; }
+          drop.querySelector('.t').innerHTML = '<b>Bezig met opladen…</b>';
+          const fd = new FormData(); fd.append('file', file);
+          try {
+            const r = await api('/api/upload', { method: 'POST', body: fd });
+            st.fields[f.id] = { key: r.key, name: r.name, preview: r.preview };
+            box.classList.remove('bad'); show(st.fields[f.id]); refresh();
+          } catch (e) { show(st.fields[f.id] || null); toast(e.message); }
+        };
+        input.onchange = () => upload(input.files[0]);
+        drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+        drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+        drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); upload(e.dataTransfer.files[0]); });
+        show(st.fields[f.id] || null);
+      } else {
+        const input = box.querySelector('input,textarea'), cnt = box.querySelector('.cnt');
+        input.value = st.fields[f.id] || '';
+        const upd = () => { st.fields[f.id] = input.value; cnt.textContent = `${input.value.length}/${f.max}`; box.classList.remove('bad'); refresh(); };
+        input.oninput = upd; upd();
+      }
+    });
+    el.querySelectorAll('.opt-group').forEach((g) => g.addEventListener('click', (e) => {
+      const b = e.target.closest('.opt'); if (!b) return;
+      st.variants[g.dataset.v] = b.dataset.val; g.classList.remove('bad'); refresh();
+    }));
+    const q = el.querySelector('.qty input');
+    const setQ = (n) => { st.qty = Math.min(p.max_qty, Math.max(1, Math.floor(n) || 1)); q.value = st.qty; refresh(); };
+    el.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => setQ(st.qty + Number(b.dataset.q))));
+    q.onchange = () => setQ(q.value);
+    el.querySelectorAll('[data-img]').forEach((b) => (b.onclick = () => {
+      el.querySelector('.pd-main img').src = img(p.images[+b.dataset.img]);
+      el.querySelectorAll('[data-img]').forEach((x) => x.classList.toggle('on', x === b));
+    }));
+    el.querySelector('.x-btn').onclick = closeAll;
+    el.querySelector('.add').onclick = () => {
+      const errs = [];
+      el.querySelectorAll('.bad').forEach((x) => x.classList.remove('bad'));
+      for (const v of p.variants) if (!st.variants[v.name]) { errs.push(`Kies een ${v.name.toLowerCase()}`); el.querySelector(`.opt-group[data-v="${CSS.escape(v.name)}"]`).classList.add('bad'); }
+      for (const f of p.fields) {
+        const val = st.fields[f.id];
+        const has = val && (typeof val === 'string' ? val.trim() : val.key);
+        if (f.required && !has) { errs.push(f.type === 'image' ? `Laad "${f.label}" op` : `Vul "${f.label}" in`); el.querySelector(`.field[data-f="${CSS.escape(f.id)}"]`).classList.add('bad'); }
+      }
+      const msg = el.querySelector('.err-msg');
+      if (errs.length) { msg.textContent = errs.join(' · '); return; }
+      msg.textContent = '';
+      const fields = {};
+      for (const f of p.fields) {
+        const val = st.fields[f.id];
+        if (f.type === 'image') { if (val && val.key) fields[f.id] = { key: val.key, name: val.name, preview: val.preview }; }
+        else if (val && val.trim()) fields[f.id] = val.trim();
+      }
+      const line = { id: st.editId || Math.random().toString(36).slice(2, 10), slug: p.slug, qty: st.qty, variants: { ...st.variants }, fields, title: p.title, image: p.images[0] || '', unit_incl: unit() };
+      const c = cart();
+      const i = c.findIndex((x) => x.id === line.id);
+      if (i >= 0) c[i] = line; else c.push(line);
+      setCart(c);
+      closeAll();
+      if (st.editId) openCart(); else toast(`${p.title} zit in je winkelmand`);
+    };
+    refresh();
+    openSheet(el);
+    if (!preset) history.replaceState(null, '', `${location.pathname}?p=${encodeURIComponent(slug)}${location.hash}`);
+  }
+
+  /* ---------- winkelmand ---------- */
+  let drawer;
+  function cartDrawer() {
+    if (drawer) return drawer;
+    drawer = document.createElement('aside');
+    drawer.className = 'sheet cart-drawer';
+    drawer.setAttribute('role', 'dialog');
+    drawer.setAttribute('aria-modal', 'true');
+    drawer.setAttribute('aria-label', 'Winkelmand');
+    document.body.appendChild(drawer);
+    return drawer;
+  }
+  const lineSummary = (l) => [
+    ...Object.entries(l.variants || {}).map(([k, v]) => `${k}: ${v}`),
+    ...Object.entries(l.fields || {}).map(([k, v]) => (typeof v === 'string' ? `“${v}”` : `📎 ${v.name}`)),
+  ].join(' · ');
+
+  async function openCart() {
+    const el = cartDrawer();
+    const draw = (quote) => {
+      const c = cart();
+      const settings = (CATALOG_RESOLVED && CATALOG_RESOLVED.settings) || {};
+      const sub = quote ? quote.totals.total_incl - quote.totals.shipping_incl : c.reduce((s, l) => s + l.unit_incl * l.qty, 0);
+      const free = settings.free_shipping_from;
+      el.innerHTML = `<button class="x-btn" aria-label="Sluiten">×</button>
+        <div class="cart-head"><h2>Winkelmand</h2><p class="muted small">${c.length ? `${c.reduce((s, l) => s + l.qty, 0)} artikel(en)` : ''}</p></div>
+        <div class="cart-items">${c.length ? c.map((l) => `<div class="c-item" data-id="${esc(l.id)}">
+            <img src="${esc(img(l.image))}" alt="">
+            <div><h4>${esc(l.title)}</h4><div class="s">${esc(lineSummary(l))}</div>
+              <div style="margin-top:6px"><button class="link-btn edit">Aanpassen</button> &nbsp; <button class="link-btn del">Verwijderen</button></div></div>
+            <div class="r"><strong>${eur(l.unit_incl * l.qty)}</strong>
+              <div class="qty"><button data-d="-1" aria-label="Minder">−</button><input value="${l.qty}" aria-label="Aantal" inputmode="numeric"><button data-d="1" aria-label="Meer">+</button></div></div>
+          </div>`).join('') : '<p class="empty" style="padding:40px 0">Je winkelmand is nog leeg.<br><br><a class="btn secondary" href="winkel.html">Naar de webshop</a></p>'}</div>
+        ${c.length ? `<div class="cart-foot">
+          ${free ? `<div class="ship-bar">${sub >= free ? '✓ Je bestelling wordt gratis verzonden' : `Nog ${eur(free - sub)} tot gratis verzending`}<div class="track"><i style="width:${Math.min(100, (sub / free) * 100)}%"></i></div></div>` : ''}
+          <div class="sum-row"><span>Subtotaal</span><strong>${eur(sub)}</strong></div>
+          ${quote && quote.error ? `<div class="err-msg">${esc(quote.error)}</div>` : ''}
+          <a class="btn pay-btn" href="afrekenen.html">Afrekenen</a>
+          <p class="muted small" style="text-align:center">Verzendkosten en afhalen kies je bij het afrekenen.</p>
+        </div>` : ''}`;
+      el.querySelector('.x-btn').onclick = closeAll;
+      el.querySelectorAll('.c-item').forEach((row) => {
+        const id = row.dataset.id;
+        const upd = (fn) => { const c2 = cart(); const l = c2.find((x) => x.id === id); if (!l) return; fn(l, c2); setCart(c2.filter((x) => x.qty > 0)); refreshCart(); };
+        row.querySelectorAll('[data-d]').forEach((b) => (b.onclick = () => upd((l) => { l.qty = Math.max(1, l.qty + Number(b.dataset.d)); })));
+        row.querySelector('input').onchange = (e) => upd((l) => { l.qty = Math.max(1, Math.floor(Number(e.target.value)) || 1); });
+        row.querySelector('.del').onclick = () => upd((l) => { l.qty = 0; });
+        row.querySelector('.edit').onclick = () => { const l = cart().find((x) => x.id === id); closeAll(); openProduct(l.slug, l); };
+      });
+    };
+    let CATALOG_RESOLVED = null;
+    try { CATALOG_RESOLVED = await catalog(); } catch { /* offline */ }
+    const refreshCart = async () => {
+      draw(null);
+      const c = cart();
+      if (!c.length) return;
+      try {
+        const q = await api('/api/quote', { json: { items: c.map(toItem) } });
+        // prijzen van de server overnemen
+        const c2 = cart();
+        q.lines.forEach((ql, i) => { if (c2[i]) c2[i].unit_incl = ql.unit_incl; });
+        store.set(CART_KEY, c2);
+        draw(q);
+      } catch (e) { draw({ error: e.message, totals: { total_incl: 0, shipping_incl: 0 } }); }
+    };
+    openSheet(el);
+    refreshCart();
+  }
+
+  const toItem = (l) => ({ slug: l.slug, qty: l.qty, variants: l.variants, fields: Object.fromEntries(Object.entries(l.fields || {}).map(([k, v]) => [k, typeof v === 'string' ? v : { key: v.key, name: v.name }])) });
+
+  /* ---------- productkaarten ---------- */
+  function cardHtml(p) {
+    const from = p.variants.some((v) => v.values.some((x) => x.extra)) || p.fields.some((f) => f.extra && f.required);
+    return `<button class="p-card${p.sold_out ? ' sold' : ''}" data-slug="${esc(p.slug)}" aria-label="${esc(p.title)}, ${eur(p.price)}">
+      <div class="ph"><img loading="lazy" src="${esc(img(p.images[0]))}" alt=""></div>
+      ${p.sold_out ? '<span class="tag">Uitverkocht</span>' : p.fields.length ? '<span class="tag">Personaliseerbaar</span>' : ''}
+      <div class="body"><span class="cat">${esc(p.category)}</span><h3>${esc(p.title)}</h3><p>${esc(p.short)}</p>
+        <div class="foot"><span class="price">${from ? '<small>vanaf</small>' : ''}${eur(p.price)}</span><span class="go">${p.fields.length ? 'Personaliseer →' : 'Bekijk →'}</span></div></div></button>`;
+  }
+
+  /* ---------- opstart ---------- */
+  document.addEventListener('click', (e) => {
+    const card = e.target.closest('.p-card[data-slug]');
+    if (card) { e.preventDefault(); openProduct(card.dataset.slug); return; }
+    if (e.target.closest('[data-open-cart]')) { e.preventDefault(); openCart(); }
+  });
+  window.addEventListener('storage', (e) => { if (e.key === CART_KEY) renderBadge(); });
+  renderBadge();
+  const y = document.getElementById('year'); if (y) y.textContent = new Date().getFullYear();
+
+  window.APShop = { API, api, catalog, cart, setCart, toItem, openProduct, openCart, cardHtml, esc, eur, img, toast, token, lineSummary, store, TOKEN_KEY, CART_KEY };
+})();

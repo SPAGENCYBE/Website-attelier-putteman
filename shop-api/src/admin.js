@@ -1,0 +1,128 @@
+// Beheerpagina: <WORKER_URL>/admin
+// Tab "Bestellingen": overzicht, personalisatie + bestanden, status wijzigen (klant krijgt een mail).
+// Tab "Producten": producten toevoegen, aanpassen, foto's opladen, maten/kleuren en personalisatievelden.
+
+export function adminPage(env) {
+  const shop = String((env && env.SHOP_NAME) || 'Atelier Putteman').replace(/[<>&"]/g, '');
+  return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Beheer | ${shop}</title>
+<style>
+:root{--g:#4e513f;--d:#2f3026;--o:#ffa239;--b:#d8c9a7;--w:#fffaf0;--m:rgba(216,201,167,.75);--l:rgba(216,201,167,.2)}
+*{box-sizing:border-box}body{font-family:Inter,system-ui,Arial,sans-serif;background:var(--d);color:var(--w);margin:0}
+header{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--l);position:sticky;top:0;background:rgba(47,48,38,.95);z-index:5}
+h1{font-family:Georgia,serif;font-size:22px;margin:0}.tabs{display:flex;gap:8px}
+.tab{background:transparent;color:var(--m);border:1px solid var(--l);border-radius:999px;padding:8px 16px;font-weight:700;cursor:pointer}
+.tab.on{background:var(--o);color:var(--d);border-color:var(--o)}
+main{max-width:1100px;margin:0 auto;padding:22px}.muted{color:var(--m)}
+.card{background:rgba(78,81,63,.45);border:1px solid var(--l);border-radius:16px;padding:16px 18px;margin:12px 0}
+.row{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;background:#555}
+.b-paid{background:#a35b00}.b-in_production{background:#6b5a12}.b-ready_pickup,.b-shipped{background:#1f6b3a}.b-completed{background:#3d4a3a}
+.b-awaiting_payment,.b-payment_canceled,.b-payment_expired,.b-payment_failed,.b-cancelled{background:#4a4a44}.b-awaiting_transfer{background:#7a4a00}.b-amount_mismatch{background:#7f1d1d}
+button,.btn{background:var(--o);color:var(--d);border:0;border-radius:10px;padding:9px 14px;font-weight:800;cursor:pointer;font-size:14px;text-decoration:none;display:inline-block}
+button.sec{background:transparent;color:var(--w);border:1px solid var(--l)}button.del{background:#7f1d1d;color:#fff}
+ul.lines{margin:10px 0;padding-left:18px}ul.lines li{margin:6px 0}.pers{color:var(--b);font-size:14px}
+.pers img{height:56px;border-radius:6px;vertical-align:middle;margin:4px 6px 0 0;background:#fff}
+input,select,textarea{background:rgba(0,0,0,.25);border:1px solid var(--l);color:var(--w);border-radius:9px;padding:8px 10px;font:inherit;width:100%}
+label{font-size:12px;color:var(--m);font-weight:700;display:block;margin:8px 0 4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.pcard{cursor:pointer}.pcard img{width:100%;height:140px;object-fit:cover;border-radius:10px;background:#222}
+.sub{border:1px dashed var(--l);border-radius:12px;padding:10px;margin:8px 0}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}.thumbs div{position:relative}.thumbs img{width:90px;height:90px;object-fit:cover;border-radius:8px}
+.thumbs button{position:absolute;top:2px;right:2px;padding:2px 7px;font-size:12px}
+.err{color:#ffb4b4}.ok{color:#a7f3a0}#login{max-width:380px;margin:80px auto}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+</style></head><body>
+<div id="login" class="card" hidden><h1>${shop} — beheer</h1><label>Beheerwachtwoord</label><input id="pw" type="password" autocomplete="current-password"><p><button id="go">Inloggen</button> <span id="lerr" class="err"></span></p></div>
+<div id="app" hidden>
+<header><h1>${shop}</h1><div class="tabs"><button class="tab on" data-t="orders">Bestellingen</button><button class="tab" data-t="products">Producten</button></div><button class="sec" id="out">Uitloggen</button></header>
+<main><section id="t-orders"><div class="filters" id="ofilter"></div><p class="muted" id="oinfo">Laden…</p><div id="olist"></div></section>
+<section id="t-products" hidden><div class="row"><p class="muted">Klik op een product om het aan te passen. Wijzigingen staan meteen online na "Opslaan".</p><button id="padd">+ Nieuw product</button></div><div class="plist" id="plist"></div><div id="pedit"></div></section></main>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const eur=n=>'€ '+Number(n||0).toFixed(2).replace('.',',');
+let KEY=sessionStorage.getItem('ap-admin')||'';
+const api=(p,o={})=>fetch(p,{...o,headers:{...(o.headers||{}),Authorization:'Admin '+KEY}}).then(async r=>{const j=await r.json().catch(()=>({}));if(r.status===403){logout();throw new Error('Geen toegang');}if(!r.ok)throw new Error(j.error||'Fout');return j;});
+function logout(){sessionStorage.removeItem('ap-admin');KEY='';$('#app').hidden=true;$('#login').hidden=false;}
+$('#go').onclick=async()=>{KEY=$('#pw').value;try{await api('/api/admin/orders');sessionStorage.setItem('ap-admin',KEY);start();}catch(e){$('#lerr').textContent='Verkeerd wachtwoord';}};
+$('#pw').onkeydown=e=>{if(e.key==='Enter')$('#go').click();};
+$('#out').onclick=logout;
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));$('#t-orders').hidden=b.dataset.t!=='orders';$('#t-products').hidden=b.dataset.t!=='products';if(b.dataset.t==='products')loadProducts();});
+
+/* ---------- bestellingen ---------- */
+const FLT=[['todo','Te doen'],['all','Alles'],['open','Niet betaald']];let flt='todo',ORDERS=[];
+const NEXT={paid:[['in_production','In productie']],in_production:[['ready_pickup','Klaar om af te halen'],['shipped','Verzonden']],ready_pickup:[['completed','Afgehaald']],shipped:[['completed','Afgerond']]};
+function renderOrders(){
+  $('#ofilter').innerHTML=FLT.map(([k,l])=>'<button class="tab '+(k===flt?'on':'')+'" data-f="'+k+'">'+l+'</button>').join('');
+  const todo=o=>['paid','in_production','ready_pickup','awaiting_transfer','amount_mismatch'].includes(o.status);
+  const list=ORDERS.filter(o=>flt==='all'||(flt==='todo'?todo(o):o.status.startsWith('awaiting')||o.status.startsWith('payment_')));
+  $('#oinfo').textContent=list.length+' bestelling(en)';
+  $('#olist').innerHTML=list.map(o=>{
+    const nx=(NEXT[o.status]||[]).filter(([s])=>!(s==='ready_pickup'&&!o.pickup)&&!(s==='shipped'&&o.pickup));
+    return '<div class="card"><div class="row"><strong>'+esc(o.id)+' · '+eur(o.total_incl)+'</strong><span class="badge b-'+esc(o.status)+'">'+esc(o.status_label)+'</span></div>'
+    +'<div class="muted">'+new Date(o.created_at).toLocaleString('nl-BE')+' · '+esc(o.name)+' · <a style="color:inherit" href="mailto:'+esc(o.email)+'">'+esc(o.email)+'</a>'+(o.phone?' · '+esc(o.phone):'')+'</div>'
+    +'<div class="muted">'+(o.pickup?'<b style="color:var(--o)">AFHALEN</b>':'Verzenden: '+esc(o.address))+(o.reference?' · mededeling <b>'+esc(o.reference)+'</b>':'')+'</div>'
+    +'<ul class="lines">'+o.lines.map(l=>'<li><b>'+l.amount+' × '+esc(l.title)+'</b> '+(l.variants||[]).map(v=>esc(v.name)+': '+esc(v.value)).join(' · ')
+      +'<div class="pers">'+(l.personalization||[]).map(x=>x.type==='image'?'<a href="'+esc(x.url)+'" target="_blank" style="color:inherit">'+(/\\.(jpg|png)$/.test(x.key)?'<img src="'+esc(x.url)+'">':'')+esc(x.label)+': '+esc(x.name)+' ⤓</a>':esc(x.label)+': <b>“'+esc(x.value)+'”</b>').join('<br>')+'</div></li>').join('')+'</ul>'
+    +(o.remarks?'<p class="pers">Opmerking: '+esc(o.remarks)+'</p>':'')
+    +'<div class="row"><span>'+(o.invoice_no?'<a class="btn sec" style="background:transparent;color:var(--w);border:1px solid var(--l)" target="_blank" href="/api/order/'+esc(o.id)+'/invoice?t='+esc(o.token)+'">Factuur '+esc(o.invoice_no)+'</a>':'<a class="muted" target="_blank" href="/api/order/'+esc(o.id)+'/invoice?t='+esc(o.token)+'">Bestelbevestiging</a>')+'</span><span>'
+    +(o.status==='awaiting_transfer'?'<button data-id="'+esc(o.id)+'" data-s="paid">Betaling ontvangen</button> ':'')
+    +nx.map(([s,l])=>'<button data-id="'+esc(o.id)+'" data-s="'+s+'">'+l+'</button> ').join('')+'</span></div></div>';}).join('');
+}
+async function loadOrders(){try{ORDERS=(await api('/api/admin/orders')).orders;renderOrders();}catch(e){$('#oinfo').textContent=e.message;}}
+document.addEventListener('click',async e=>{
+  const f=e.target.dataset&&e.target.dataset.f;if(f){flt=f;renderOrders();return;}
+  const id=e.target.dataset&&e.target.dataset.id,s=e.target.dataset&&e.target.dataset.s;if(!id||!s)return;
+  let tracking='';if(s==='shipped'){tracking=prompt('Track & trace-link (mag leeg blijven):','')||'';}
+  else if(!confirm('Status van '+id+' wijzigen? De klant krijgt een mail.'))return;
+  e.target.disabled=true;try{await api('/api/admin/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({order:id,status:s,tracking_url:tracking})});}catch(err){alert(err.message);}loadOrders();});
+
+/* ---------- producten ---------- */
+let CAT=null,cur=null;
+const img=u=>/^assets\\//.test(u)?'${String((env && env.SITE_URL) || '').replace(/'/g, '')}/'+u:u;
+async function loadProducts(){CAT=await api('/api/admin/catalog');renderPlist();}
+function renderPlist(){$('#plist').innerHTML=CAT.products.map((p,i)=>'<div class="card pcard" data-i="'+i+'">'+(p.images[0]?'<img src="'+esc(img(p.images[0]))+'">':'')+'<div class="row"><b>'+esc(p.title)+'</b>'+(p.active?'':'<span class="badge">verborgen</span>')+'</div><div class="muted">'+esc(p.category)+' · '+eur(p.price)+(p.stock!==null?' · voorraad '+p.stock:'')+'</div></div>').join('');
+  document.querySelectorAll('.pcard').forEach(c=>c.onclick=()=>edit(+c.dataset.i));}
+$('#padd').onclick=()=>{CAT.products.push({slug:'nieuw-product-'+Date.now().toString(36),title:'Nieuw product',category:CAT.categories[0]||'',short:'',description:'',price:10,images:[],active:false,stock:null,lead_time:'3 à 5 werkdagen',max_qty:50,variants:[],fields:[]});edit(CAT.products.length-1);};
+function edit(i){cur=i;const p=CAT.products[i];
+  $('#plist').hidden=true;$('#padd').hidden=true;
+  $('#pedit').innerHTML='<div class="card"><div class="row"><h2 style="margin:0">'+esc(p.title)+'</h2><span><button class="sec" id="pback">← Terug</button> <button id="psave">Opslaan</button></span></div>'
+  +'<div class="grid"><div><label>Titel</label><input data-k="title" value="'+esc(p.title)+'"></div><div><label>Korte naam (in de link)</label><input data-k="slug" value="'+esc(p.slug)+'"></div>'
+  +'<div><label>Categorie</label><input data-k="category" list="cats" value="'+esc(p.category)+'"><datalist id="cats">'+CAT.categories.map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist></div>'
+  +'<div><label>Prijs per stuk (€)</label><input data-k="price" type="number" step="0.01" min="0" value="'+p.price+'"></div>'
+  +'<div><label>Voorraad (leeg = onbeperkt)</label><input data-k="stock" type="number" min="0" value="'+(p.stock??'')+'"></div>'
+  +'<div><label>Levertijd</label><input data-k="lead_time" value="'+esc(p.lead_time)+'"></div>'
+  +'<div><label>Max. aantal per bestelling</label><input data-k="max_qty" type="number" min="1" value="'+p.max_qty+'"></div>'
+  +'<div><label>Zichtbaar in de shop</label><select data-k="active"><option value="1"'+(p.active?' selected':'')+'>Ja</option><option value="0"'+(p.active?'':' selected')+'>Nee, verborgen</option></select></div></div>'
+  +'<label>Korte omschrijving</label><input data-k="short" value="'+esc(p.short)+'"><label>Volledige omschrijving</label><textarea data-k="description" rows="4">'+esc(p.description)+'</textarea>'
+  +'<label>Foto\\'s (eerste = hoofdfoto)</label><div class="thumbs">'+p.images.map((u,j)=>'<div><img src="'+esc(img(u))+'"><button class="del" data-rmimg="'+j+'">×</button></div>').join('')+'</div><p><input type="file" id="pimg" accept="image/jpeg,image/png,image/webp" multiple style="width:auto"> <span id="pimgs" class="muted"></span></p>'
+  +'<h3>Keuzes (bv. maat, kleur)</h3>'+p.variants.map((v,j)=>'<div class="sub"><div class="row"><input style="max-width:220px" data-v="'+j+'" data-vk="name" value="'+esc(v.name)+'"><button class="del" data-rmv="'+j+'">Verwijder keuze</button></div><label>Waarden — één per regel, meerprijs na |  (bv. XXL|2)</label><textarea rows="3" data-v="'+j+'" data-vk="values">'+esc(v.values.map(x=>x.label+(x.extra?'|'+x.extra:'')).join('\\n'))+'</textarea></div>').join('')
+  +'<button class="sec" id="addv">+ Keuze toevoegen</button>'
+  +'<h3>Personalisatie</h3>'+p.fields.map((f,j)=>'<div class="sub"><div class="grid"><div><label>Label</label><input data-f2="'+j+'" data-fk="label" value="'+esc(f.label)+'"></div><div><label>Soort</label><select data-f2="'+j+'" data-fk="type">'+[['text','Korte tekst'],['textarea','Lange tekst'],['image','Foto / logo opladen']].map(([v,l])=>'<option value="'+v+'"'+(f.type===v?' selected':'')+'>'+l+'</option>').join('')+'</select></div>'
+    +'<div><label>Verplicht</label><select data-f2="'+j+'" data-fk="required"><option value="1"'+(f.required?' selected':'')+'>Ja</option><option value="0"'+(f.required?'':' selected')+'>Nee</option></select></div>'
+    +'<div><label>Max. tekens</label><input type="number" data-f2="'+j+'" data-fk="max" value="'+f.max+'"></div><div><label>Meerprijs (€)</label><input type="number" step="0.01" data-f2="'+j+'" data-fk="extra" value="'+f.extra+'"></div></div>'
+    +'<label>Hulptekst</label><input data-f2="'+j+'" data-fk="help" value="'+esc(f.help)+'"><p><button class="del" data-rmf="'+j+'">Verwijder veld</button></p></div>').join('')
+  +'<button class="sec" id="addf">+ Personalisatieveld toevoegen</button>'
+  +'<p class="row"><button class="del" id="pdel">Product verwijderen</button><span><span id="pmsg"></span> <button id="psave2">Opslaan</button></span></p></div>';
+  const P=()=>CAT.products[cur];
+  $('#pedit').querySelectorAll('[data-k]').forEach(el=>el.oninput=el.onchange=()=>{const k=el.dataset.k;let v=el.value;if(k==='price')v=Number(v);if(k==='max_qty')v=Number(v);if(k==='stock')v=v===''?null:Number(v);if(k==='active')v=v==='1';P()[k]=v;});
+  $('#pedit').querySelectorAll('[data-vk]').forEach(el=>el.oninput=()=>{const v=P().variants[+el.dataset.v];if(el.dataset.vk==='name')v.name=el.value;else v.values=el.value.split('\\n').map(s=>s.trim()).filter(Boolean).map(s=>{const[a,b]=s.split('|');return{label:a.trim(),extra:Number((b||'0').replace(',','.'))||0};});});
+  $('#pedit').querySelectorAll('[data-fk]').forEach(el=>el.oninput=el.onchange=()=>{const f=P().fields[+el.dataset.f2],k=el.dataset.fk;f[k]=k==='required'?el.value==='1':['max','extra'].includes(k)?Number(el.value):el.value;});
+  $('#pedit').querySelectorAll('[data-rmimg]').forEach(b=>b.onclick=()=>{P().images.splice(+b.dataset.rmimg,1);edit(cur);});
+  $('#pedit').querySelectorAll('[data-rmv]').forEach(b=>b.onclick=()=>{P().variants.splice(+b.dataset.rmv,1);edit(cur);});
+  $('#pedit').querySelectorAll('[data-rmf]').forEach(b=>b.onclick=()=>{P().fields.splice(+b.dataset.rmf,1);edit(cur);});
+  $('#addv').onclick=()=>{P().variants.push({name:'Kleur',values:[]});edit(cur);};
+  $('#addf').onclick=()=>{P().fields.push({id:'veld'+(P().fields.length+1),label:'Tekst',type:'text',required:false,max:40,extra:0,help:''});edit(cur);};
+  $('#pback').onclick=async()=>{await loadProducts();$('#pedit').innerHTML='';$('#plist').hidden=false;$('#padd').hidden=false;};
+  $('#pdel').onclick=()=>{if(!confirm('Product "'+P().title+'" verwijderen?'))return;CAT.products.splice(cur,1);save(true);};
+  $('#psave').onclick=$('#psave2').onclick=()=>save(false);
+  $('#pimg').onchange=async e=>{for(const file of e.target.files){$('#pimgs').textContent='Opladen…';const fd=new FormData();fd.append('file',file);try{const r=await api('/api/admin/image',{method:'POST',body:fd});P().images.push(r.url);}catch(err){alert(err.message);}}edit(cur);};
+}
+async function save(back){try{const r=await api('/api/admin/catalog',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(CAT)});CAT=r.catalog;if(back){$('#pedit').innerHTML='';$('#plist').hidden=false;$('#padd').hidden=false;renderPlist();}else{$('#pmsg').innerHTML='<span class="ok">Opgeslagen ✓</span>';}}catch(e){$('#pmsg')?($('#pmsg').innerHTML='<span class="err">'+esc(e.message)+'</span>'):alert(e.message);}}
+function start(){$('#login').hidden=true;$('#app').hidden=false;loadOrders();}
+if(KEY)api('/api/admin/orders').then(start).catch(logout);else logout();
+</script></body></html>`;
+}

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mijn account | Atelier Putteman</title>
+  <meta name="description" content="Je bestellingen, facturen en gegevens bij Atelier Putteman." />
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#393a2e">
+  <meta name="ap-shop-api" content="https://putteman-shop-api.spreclamebureau.workers.dev">
+  
+  <link rel="icon" href="assets/icons/favicon.ico" type="image/x-icon">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="nl_BE">
+  <meta property="og:site_name" content="Atelier Putteman">
+  <meta property="og:title" content="Mijn account | Atelier Putteman">
+  <meta property="og:description" content="Je bestellingen, facturen en gegevens bij Atelier Putteman.">
+  <meta property="og:image" content="https://www.atelier-putteman.be/assets/img/shop/hoodie.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/shop.css">
+</head>
+<body>
+  <div class="grain"></div>
+  <div class="topbar">Uniek gemaakt • Perfect afgewerkt • Kwaliteit op maat</div>
+  <header>
+    <nav class="container">
+      <a href="index.html" class="brand" aria-label="Atelier Putteman home">
+        <img class="brand-logo" src="assets/img/logo-atelier-putteman.png" alt="Atelier Putteman logo">
+      </a>
+      <div class="menu">
+        <a href="index.html#diensten">Diensten</a>
+        <a href="index.html#portfolio">Portfolio</a>
+        <a href="winkel.html">Webshop</a>
+        <a href="index.html#contact">Contact</a>
+      </div>
+      <div class="nav-tools">
+        <a class="m-shop" href="winkel.html">Webshop</a>
+        <a class="icon-btn" href="account.html" aria-label="Mijn account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></a>
+        <button class="icon-btn" type="button" data-open-cart aria-label="Winkelmand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><span class="cart-count" hidden>0</span></button>
+      </div>
+    </nav>
+  </header>
+  <main class="page-wrap">
+    <div class="container" style="max-width:900px">
+      <h1 id="aTitle">Mijn <span class="accent">account.</span></h1>
+      <p class="lead" id="aLead">Bekijk je bestellingen, download je facturen en bestel eenvoudig opnieuw.</p>
+      <div id="auth" class="panel" hidden style="max-width:520px">
+        <div class="tabs-row"><button class="chip on" data-m="login">Inloggen</button><button class="chip" data-m="code">Code per e-mail</button><button class="chip" data-m="register">Account maken</button></div>
+        <form class="form" id="authForm" novalidate>
+          <div class="c6"><label for="aEmail">E-mailadres</label><input id="aEmail" type="email" autocomplete="email" required></div>
+          <div class="c6" id="pwRow"><label for="aPw">Wachtwoord</label><input id="aPw" type="password" autocomplete="current-password" minlength="8"></div>
+          <div class="c6" id="codeRow" hidden><label for="aCode">Code uit je mail</label><input id="aCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div>
+          <div class="c6 err-msg" id="aErr" aria-live="assertive"></div>
+          <div class="c6"><button class="btn" id="aBtn" type="submit" style="width:100%">Inloggen</button></div>
+        </form>
+      </div>
+      <div id="me" hidden>
+        <div class="tabs-row"><button class="chip on" data-t="orders">Bestellingen</button><button class="chip" data-t="details">Mijn gegevens</button><button class="chip" id="logout">Uitloggen</button></div>
+        <div id="orders"></div>
+        <div id="details" hidden class="panel">
+          <form class="form" id="detForm">
+            <div class="c3"><label for="dFirst">Voornaam</label><input id="dFirst"></div>
+            <div class="c3"><label for="dLast">Achternaam</label><input id="dLast"></div>
+            <div class="c3"><label for="dPhone">Gsm-nummer</label><input id="dPhone" type="tel"></div>
+            <div class="c3"><label for="dCompany">Bedrijf</label><input id="dCompany"></div>
+            <div class="c6"><label for="dVat">Btw-nummer</label><input id="dVat"></div>
+            <div class="c6"><button class="btn" type="submit">Opslaan</button> <span id="dMsg" class="muted small"></span></div>
+          </form>
+          <form class="form" id="pwForm" style="margin-top:26px">
+            <div class="c6"><h3 style="margin:0">Wachtwoord instellen of wijzigen</h3></div>
+            <div class="c3"><label for="cPw">Huidig wachtwoord (indien je er een hebt)</label><input id="cPw" type="password" autocomplete="current-password"></div>
+            <div class="c3"><label for="nPw">Nieuw wachtwoord (min. 8 tekens)</label><input id="nPw" type="password" autocomplete="new-password" minlength="8"></div>
+            <div class="c6"><button class="btn secondary" type="submit">Wachtwoord bewaren</button> <span id="pMsg" class="muted small"></span></div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+  <footer>
+    <div class="container footer-inner">
+      <span>© <span id="year">2026</span> Atelier Putteman · een handelsnaam van CS Group CommV · BE 1045.487.873</span>
+      <span><a href="winkel.html">Webshop</a> · <a href="algemene-voorwaarden.html">Algemene voorwaarden</a> · <a href="privacyverklaring.html">Privacy</a> · <a href="mailto:info@atelier-putteman.be">info@atelier-putteman.be</a></span>
+    </div>
+  </footer>
+  <script src="assets/js/shop.js"></script>
+  <script>
+  (() => {
+    const S = window.APShop, $ = (s) => document.querySelector(s);
+    const setTok = (t) => { try { t ? localStorage.setItem(S.TOKEN_KEY, t) : localStorage.removeItem(S.TOKEN_KEY); } catch {} };
+    const back = new URLSearchParams(location.search).get('terug');
+    let mode = 'login', codeSent = false, USER = null;
+    function setMode(m) {
+      mode = m; codeSent = false;
+      document.querySelectorAll('[data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
+      $('#pwRow').hidden = m === 'code'; $('#codeRow').hidden = true; $('#aErr').textContent = '';
+      $('#aPw').autocomplete = m === 'register' ? 'new-password' : 'current-password';
+      $('#aBtn').textContent = m === 'login' ? 'Inloggen' : m === 'register' ? 'Account maken' : 'Stuur mij een code';
+    }
+    document.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => setMode(b.dataset.m)));
+    $('#authForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const email = $('#aEmail').value.trim(), pw = $('#aPw').value;
+      $('#aErr').textContent = ''; $('#aBtn').disabled = true;
+      try {
+        let r;
+        if (mode === 'login') r = await S.api('/api/auth/login', { json: { email, password: pw } });
+        else if (mode === 'register') r = await S.api('/api/auth/register', { json: { email, password: pw } });
+        else if (!codeSent) { await S.api('/api/auth/code', { json: { email } }); codeSent = true; $('#codeRow').hidden = false; $('#aCode').focus(); $('#aBtn').textContent = 'Inloggen met code'; $('#aErr').textContent = 'Kijk in je mailbox voor de code.'; }
+        else r = await S.api('/api/auth/verify', { json: { email, code: $('#aCode').value.trim() } });
+        if (r && r.token) { setTok(r.token); if (back === 'afrekenen') { location.href = 'afrekenen.html'; return; } start(); }
+      } catch (err) { $('#aErr').textContent = err.message; }
+      $('#aBtn').disabled = false;
+    };
+    document.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => {
+      document.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === b));
+      $('#orders').hidden = b.dataset.t !== 'orders'; $('#details').hidden = b.dataset.t !== 'details';
+    }));
+    $('#logout').onclick = async () => { try { await S.api('/api/auth/logout', { method: 'POST' }); } catch {} setTok(''); location.reload(); };
+    $('#detForm').onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await S.api('/api/account', { method: 'PUT', json: { profile: { first_name: $('#dFirst').value, last_name: $('#dLast').value, phone: $('#dPhone').value, company: $('#dCompany').value, vat_number: $('#dVat').value } } });
+        $('#dMsg').textContent = 'Opgeslagen ✓';
+      } catch (err) { $('#dMsg').textContent = err.message; }
+    };
+    $('#pwForm').onsubmit = async (e) => {
+      e.preventDefault();
+      try { await S.api('/api/account/password', { json: { current_password: $('#cPw').value, new_password: $('#nPw').value } }); $('#pMsg').textContent = 'Wachtwoord bewaard ✓'; $('#nPw').value = ''; $('#cPw').value = ''; }
+      catch (err) { $('#pMsg').textContent = err.message; }
+    };
+    async function start() {
+      try { USER = (await S.api('/api/account')).user; } catch { setTok(''); $('#auth').hidden = false; $('#me').hidden = true; setMode('login'); return; }
+      $('#auth').hidden = true; $('#me').hidden = false;
+      $('#aLead').textContent = `Ingelogd als ${USER.email}.`;
+      const pr = USER.profile || {};
+      $('#dFirst').value = pr.first_name || ''; $('#dLast').value = pr.last_name || ''; $('#dPhone').value = pr.phone || ''; $('#dCompany').value = pr.company || ''; $('#dVat').value = pr.vat_number || '';
+      $('#orders').innerHTML = '<p class="muted">Bestellingen laden…</p>';
+      try {
+        const { orders } = await S.api('/api/account/orders');
+        $('#orders').innerHTML = orders.length ? orders.map((o, i) => `<div class="order-card">
+          <div class="top"><strong>${S.esc(o.id)} · ${new Date(o.created_at).toLocaleDateString('nl-BE')}</strong><span class="badge ${['ready_pickup','shipped'].includes(o.status) ? 'hot' : ''}">${S.esc(o.status_label)}</span></div>
+          <ul>${o.lines.map((l) => `<li>${l.amount} × ${S.esc(l.title)} — ${S.eur(l.incl)}<small>${S.esc(l.summary)}</small></li>`).join('')}</ul>
+          <div class="actions"><span class="muted" style="margin-right:auto">Totaal ${S.eur(o.totals.total_incl)}</span>
+            ${o.tracking_url ? `<a class="btn secondary small-btn" target="_blank" rel="noopener" href="${S.esc(o.tracking_url)}">Volg pakket</a>` : ''}
+            <a class="btn secondary small-btn" target="_blank" href="${S.API}/api/order/${encodeURIComponent(o.id)}/invoice?t=${encodeURIComponent(o.token)}">${o.invoice_no ? 'Factuur ' + S.esc(o.invoice_no) : 'Bestelbevestiging'}</a>
+            <button class="btn small-btn" data-re="${i}">Opnieuw bestellen</button></div></div>`).join('')
+          : '<div class="panel"><p>Je hebt nog geen bestellingen.</p><p style="margin-top:14px"><a class="btn" href="winkel.html">Naar de webshop</a></p></div>';
+        document.querySelectorAll('[data-re]').forEach((b) => (b.onclick = async () => {
+          const cat = await S.catalog(); const o = orders[+b.dataset.re]; const c = S.cart(); let n = 0;
+          for (const l of o.lines) {
+            const p = cat.products.find((x) => x.slug === l.slug); if (!p) continue;
+            c.push({ id: Math.random().toString(36).slice(2, 10), slug: p.slug, qty: l.reorder.qty, variants: l.reorder.variants, fields: l.reorder.fields, title: p.title, image: p.images[0] || '', unit_incl: l.incl / l.amount }); n++;
+          }
+          S.setCart(c); n ? S.openCart() : S.toast('Deze artikelen zijn niet meer beschikbaar.');
+        }));
+      } catch (err) { $('#orders').innerHTML = `<p class="err-msg">${S.esc(err.message)}</p>`; }
+    }
+    if (S.token()) start(); else { $('#auth').hidden = false; setMode('login'); }
+  })();
+  </script>
+</body>
+</html>

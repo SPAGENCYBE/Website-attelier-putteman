@@ -1,0 +1,43 @@
+name = "putteman-shop-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+SHOP_NAME = "Atelier Putteman"
+SITE_URL = "https://www.atelier-putteman.be"
+WORKER_URL = "https://putteman-shop-api.spreclamebureau.workers.dev"
+ALLOWED_ORIGINS = "https://www.atelier-putteman.be,https://atelier-putteman.be,https://raw.githack.com"   # raw.githack = voorbeeldweergave
+PAYMENT_MODE = "mollie"          # "mollie", "transfer" (overschrijving) of "test" (niets betalen)
+SHIPPING_EUR = "6.95"            # verzendkost voor de klant
+FREE_SHIPPING_FROM = "60"        # gratis verzending vanaf dit bedrag (0 = nooit)
+PICKUP_LABEL = "Afhalen in Wieze (na afspraak)"   # leeg laten = geen afhaaloptie
+PICKUP_INFO = "Laat even weten wanneer je langskomt via info@atelier-putteman.be of 0475 76 11 59."
+VAT_EXEMPT = "1"                 # CS Group: vrijstellingsregeling kleine ondernemingen (geen btw)
+OWNER_EMAIL = "info@atelier-putteman.be"
+MAIL_FROM = "Atelier Putteman <shop@spreclamebureau.be>"   # na verificatie van atelier-putteman.be bij Resend: shop@atelier-putteman.be
+BANK_NAME = "CS Group CommV"
+BANK_IBAN = ""
+BANK_BIC = ""
+# Gegevens op facturen
+SELLER_NAME = "Atelier Putteman"
+SELLER_LEGAL = "CS Group CommV"
+SELLER_ADDRESS = "Rooien 75, 9280 Wieze"
+SELLER_VAT = "BE 1045.487.873"
+SELLER_IBAN = ""
+SELLER_EMAIL = "info@atelier-putteman.be"
+
+# Geheimen (niet hier invullen):  npx wrangler secret put <NAAM>
+#   MOLLIE_API_KEY   test_... of live_...  (zelfde Mollie-account als SP Reclamebureau)
+#   SIGNING_SECRET   willekeurige lange tekst
+#   ADMIN_KEY        wachtwoord voor /admin
+#   RESEND_API_KEY   voor bevestigingsmails en inlogcodes
+
+# Bestellingen, accounts, catalogus en (zonder R2) geüploade foto's
+[[kv_namespaces]]
+binding = "ORDERS"
+id = "VUL_IN_NA_AANMAKEN"
+
+# Gedeelde factuurteller met de SP Reclamebureau-webshop: één doorlopende factuurreeks voor CS Group
+[[kv_namespaces]]
+binding = "INVOICES"
+id = "84a0b1afedcf4f9b86a7f0ccdd2a2b1c"

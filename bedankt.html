@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bedankt | Atelier Putteman</title>
+  <meta name="description" content="Je bestelling bij Atelier Putteman." />
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#393a2e">
+  <meta name="ap-shop-api" content="https://putteman-shop-api.spreclamebureau.workers.dev">
+  
+  <link rel="icon" href="assets/icons/favicon.ico" type="image/x-icon">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="nl_BE">
+  <meta property="og:site_name" content="Atelier Putteman">
+  <meta property="og:title" content="Bedankt | Atelier Putteman">
+  <meta property="og:description" content="Je bestelling bij Atelier Putteman.">
+  <meta property="og:image" content="https://www.atelier-putteman.be/assets/img/shop/hoodie.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/shop.css">
+</head>
+<body>
+  <div class="grain"></div>
+  <div class="topbar">Uniek gemaakt • Perfect afgewerkt • Kwaliteit op maat</div>
+  <header>
+    <nav class="container">
+      <a href="index.html" class="brand" aria-label="Atelier Putteman home">
+        <img class="brand-logo" src="assets/img/logo-atelier-putteman.png" alt="Atelier Putteman logo">
+      </a>
+      <div class="menu">
+        <a href="index.html#diensten">Diensten</a>
+        <a href="index.html#portfolio">Portfolio</a>
+        <a href="winkel.html" class="active" aria-current="page">Webshop</a>
+        <a href="index.html#contact">Contact</a>
+      </div>
+      <div class="nav-tools">
+        <a class="m-shop" href="winkel.html">Webshop</a>
+        <a class="icon-btn" href="account.html" aria-label="Mijn account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></a>
+        <button class="icon-btn" type="button" data-open-cart aria-label="Winkelmand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><span class="cart-count" hidden>0</span></button>
+      </div>
+    </nav>
+  </header>
+  <main class="page-wrap">
+    <div class="container" style="max-width:820px">
+      <h1 id="tTitle">Bedankt voor je <span class="accent">bestelling.</span></h1>
+      <p class="lead" id="tLead">Even je betaling controleren…</p>
+      <div id="tBody"></div>
+      <p style="margin-top:30px" class="actions"><a class="btn secondary" href="winkel.html">Verder winkelen</a> <a class="btn secondary" href="account.html">Mijn bestellingen</a></p>
+    </div>
+  </main>
+  <footer>
+    <div class="container footer-inner">
+      <span>© <span id="year">2026</span> Atelier Putteman · een handelsnaam van CS Group CommV · BE 1045.487.873</span>
+      <span><a href="winkel.html">Webshop</a> · <a href="algemene-voorwaarden.html">Algemene voorwaarden</a> · <a href="privacyverklaring.html">Privacy</a> · <a href="mailto:info@atelier-putteman.be">info@atelier-putteman.be</a></span>
+    </div>
+  </footer>
+  <script src="assets/js/shop.js"></script>
+  <script>
+  (async () => {
+    const S = window.APShop, q = new URLSearchParams(location.search), id = q.get('order'), t = q.get('t');
+    const lead = document.getElementById('tLead'), body = document.getElementById('tBody');
+    if (!id || !t) { lead.textContent = 'We hebben geen bestelling gevonden.'; return; }
+    const lines = (o) => `<div class="panel"><ul class="sum-lines">${o.lines.map((l) => `<li><strong>${l.amount} × ${S.esc(l.title)}</strong><span>${S.eur(l.incl)}</span><small>${S.esc(l.summary)}</small></li>`).join('')}</ul>
+      <div class="sum-row"><span>${S.esc(o.totals.shipping_label)}</span><span>${o.totals.shipping_incl ? S.eur(o.totals.shipping_incl) : 'gratis'}</span></div>
+      <div class="sum-row total" style="margin-top:10px"><span>Totaal</span><span>${S.eur(o.totals.total_incl)}</span></div>
+      <p style="margin-top:16px"><a class="accent" target="_blank" href="${S.API}/api/order/${encodeURIComponent(id)}/invoice?t=${encodeURIComponent(t)}">Bestelbevestiging / factuur bekijken</a></p></div>`;
+    for (let i = 0; i < 10; i++) {
+      let o;
+      try { o = await S.api(`/api/order/${encodeURIComponent(id)}?t=${encodeURIComponent(t)}`); }
+      catch { lead.textContent = 'We konden je bestelling niet ophalen. Je krijgt een bevestiging per mail.'; return; }
+      if (o.status === 'awaiting_transfer' && o.payment) {
+        S.setCart([]);
+        const p = o.payment;
+        lead.textContent = `Bestelnummer ${o.id}. Schrijf het bedrag over, dan gaan we aan de slag.`;
+        body.innerHTML = `<div class="panel"><h3>Betaalgegevens</h3>
+          <div class="sum-row"><span>Bedrag</span><strong>${S.eur(p.amount)}</strong></div>
+          <div class="sum-row"><span>Rekening</span><strong>${S.esc(p.iban)}</strong></div>
+          <div class="sum-row"><span>Op naam van</span><span>${S.esc(p.name)}</span></div>
+          <div class="sum-row"><span>Mededeling</span><strong>${S.esc(p.reference)}</strong></div></div>${lines(o)}`;
+        return;
+      }
+      if (o.status.startsWith('payment_')) {
+        document.getElementById('tTitle').innerHTML = 'Betaling <span class="accent">niet gelukt.</span>';
+        lead.innerHTML = 'Je betaling werd geannuleerd of is mislukt. Je winkelmand staat nog klaar. <a class="accent" href="afrekenen.html">Opnieuw proberen</a>';
+        return;
+      }
+      const paid = o.status !== 'awaiting_payment';
+      if (paid || i === 9) {
+        if (paid) S.setCart([]);
+        lead.textContent = paid ? `We hebben je betaling ontvangen. Bestelnummer ${o.id}. Je krijgt ook een bevestiging per mail.` : `Je betaling wordt nog verwerkt. Bestelnummer ${o.id}.`;
+        const pickup = o.totals.shipping_id === 'pickup';
+        const order = ['paid', 'in_production', pickup ? 'ready_pickup' : 'shipped', 'completed'];
+        const at = order.indexOf(o.status);
+        const steps = [['Betaald', paid], ['In productie', at >= 1], [pickup ? 'Klaar om af te halen' : 'Verzonden', at >= 2]];
+        body.innerHTML = `<ul class="status-steps">${steps.map(([n, d]) => `<li class="${d ? 'done' : ''}">${n}</li>`).join('')}</ul>
+          ${o.tracking_url ? `<p><a class="accent" href="${S.esc(o.tracking_url)}" target="_blank" rel="noopener">Volg je pakket</a></p>` : ''}${lines(o)}
+          <p class="muted" style="margin-top:18px">Vragen? Mail naar <a class="accent" href="mailto:info@atelier-putteman.be?subject=Bestelling%20${S.esc(o.id)}">info@atelier-putteman.be</a> met je bestelnummer.</p>`;
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Afrekenen | Atelier Putteman</title>
+  <meta name="description" content="Rond je bestelling bij Atelier Putteman veilig af." />
+  <meta name="robots" content="noindex, follow">
+  <meta name="theme-color" content="#393a2e">
+  <meta name="ap-shop-api" content="https://putteman-shop-api.spreclamebureau.workers.dev">
+  
+  <link rel="icon" href="assets/icons/favicon.ico" type="image/x-icon">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="nl_BE">
+  <meta property="og:site_name" content="Atelier Putteman">
+  <meta property="og:title" content="Afrekenen | Atelier Putteman">
+  <meta property="og:description" content="Rond je bestelling bij Atelier Putteman veilig af.">
+  <meta property="og:image" content="https://www.atelier-putteman.be/assets/img/shop/hoodie.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/shop.css">
+</head>
+<body>
+  <div class="grain"></div>
+  <div class="topbar">Uniek gemaakt • Perfect afgewerkt • Kwaliteit op maat</div>
+  <header>
+    <nav class="container">
+      <a href="index.html" class="brand" aria-label="Atelier Putteman home">
+        <img class="brand-logo" src="assets/img/logo-atelier-putteman.png" alt="Atelier Putteman logo">
+      </a>
+      <div class="menu">
+        <a href="index.html#diensten">Diensten</a>
+        <a href="index.html#portfolio">Portfolio</a>
+        <a href="winkel.html" class="active" aria-current="page">Webshop</a>
+        <a href="index.html#contact">Contact</a>
+      </div>
+      <div class="nav-tools">
+        <a class="m-shop" href="winkel.html">Webshop</a>
+        <a class="icon-btn" href="account.html" aria-label="Mijn account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></a>
+        <button class="icon-btn" type="button" data-open-cart aria-label="Winkelmand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><span class="cart-count" hidden>0</span></button>
+      </div>
+    </nav>
+  </header>
+  <main class="page-wrap">
+    <div class="container">
+      <h1>Afrekenen<span class="accent">.</span></h1>
+      <p class="lead">Nog even je gegevens, dan betaal je veilig via Mollie.</p>
+      <div id="empty" class="panel" hidden><p>Je winkelmand is leeg.</p><p style="margin-top:14px"><a class="btn" href="winkel.html">Naar de webshop</a></p></div>
+      <form class="co-grid" id="co" novalidate hidden>
+        <div>
+          <div class="login-hint" id="loginHint">Heb je al een account? <a href="account.html?terug=afrekenen">Log in</a> en je gegevens staan meteen klaar. Bestellen zonder account kan ook.</div>
+          <div class="panel">
+            <h3>Jouw gegevens</h3>
+            <div class="form">
+              <div class="c3"><label for="first_name">Voornaam *</label><input id="first_name" autocomplete="given-name" required></div>
+              <div class="c3"><label for="last_name">Achternaam *</label><input id="last_name" autocomplete="family-name" required></div>
+              <div class="c3"><label for="email">E-mailadres *</label><input id="email" type="email" autocomplete="email" required></div>
+              <div class="c3"><label for="phone">Gsm-nummer</label><input id="phone" type="tel" autocomplete="tel"></div>
+              <div class="c3"><label for="company">Bedrijf (optioneel)</label><input id="company" autocomplete="organization"></div>
+              <div class="c3"><label for="vat_number">Btw-nummer (optioneel)</label><input id="vat_number" placeholder="BE0123.456.789"></div>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Adres</h3>
+            <div class="form">
+              <div class="c4 keep"><label for="street">Straat *</label><input id="street" autocomplete="address-line1" required></div>
+              <div class="c2 keep"><label for="house_number">Nr. *</label><input id="house_number" required></div>
+              <div class="c2 keep"><label for="addition">Bus</label><input id="addition"></div>
+              <div class="c2 keep"><label for="postal_code">Postcode *</label><input id="postal_code" autocomplete="postal-code" inputmode="numeric" required></div>
+              <div class="c2"><label for="city">Gemeente *</label><input id="city" autocomplete="address-level2" required></div>
+              <div class="c6"><label for="country">Land</label><select id="country" autocomplete="country"><option value="BE">België</option><option value="NL">Nederland</option><option value="LU">Luxemburg</option><option value="FR">Frankrijk</option><option value="DE">Duitsland</option></select></div>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Levering</h3>
+            <div id="shipOpts"></div>
+            <div class="form" style="margin-top:6px"><div class="c6"><label for="remarks">Opmerking bij je bestelling (optioneel)</label><textarea id="remarks" rows="3" maxlength="1000" placeholder="Bijvoorbeeld: graag levering na 17 u, of een detail over je ontwerp."></textarea></div></div>
+          </div>
+        </div>
+        <aside class="panel summary">
+          <h3>Overzicht</h3>
+          <ul class="sum-lines" id="lines"></ul>
+          <div class="sum-row"><span>Subtotaal</span><span id="sub">–</span></div>
+          <div class="sum-row" style="margin-top:6px"><span id="shipLabel">Verzending</span><span id="ship">–</span></div>
+          <div class="sum-row total" style="margin:14px 0"><span>Totaal</span><span id="tot">–</span></div>
+          <p class="muted small" id="vatNote"></p>
+          <label class="check" style="margin-top:14px" id="saveWrap" hidden><input type="checkbox" id="save_details" checked> Gegevens bewaren in mijn account</label>
+          <label class="check" style="margin-top:12px"><input type="checkbox" id="terms"> <span>Ik ga akkoord met de <a href="algemene-voorwaarden.html" target="_blank">algemene voorwaarden</a> en weet dat gepersonaliseerde artikelen niet geruild of teruggestuurd kunnen worden.</span></label>
+          <div class="err-msg" id="err" style="margin-top:12px" aria-live="assertive"></div>
+          <button class="btn pay-btn" id="pay" type="submit">Betalen</button>
+          <div class="pay-logos"><span>Bancontact</span><span>Payconiq</span><span>Visa / Mastercard</span><span>KBC / Belfius</span></div>
+        </aside>
+      </form>
+    </div>
+  </main>
+  <footer>
+    <div class="container footer-inner">
+      <span>© <span id="year">2026</span> Atelier Putteman · een handelsnaam van CS Group CommV · BE 1045.487.873</span>
+      <span><a href="winkel.html">Webshop</a> · <a href="algemene-voorwaarden.html">Algemene voorwaarden</a> · <a href="privacyverklaring.html">Privacy</a> · <a href="mailto:info@atelier-putteman.be">info@atelier-putteman.be</a></span>
+    </div>
+  </footer>
+  <script src="assets/js/shop.js"></script>
+  <script>
+  (async () => {
+    const S = window.APShop, $ = (s) => document.querySelector(s);
+    const items = S.cart();
+    if (!items.length) { $('#empty').hidden = false; return; }
+    $('#co').hidden = false;
+    let shipping = S.store.get('ap-ship', 'ship');
+    const F = ['first_name','last_name','email','phone','company','vat_number','street','house_number','addition','postal_code','city','country','remarks'];
+    const saved = S.store.get('ap-details', {});
+    F.forEach((k) => { if (saved[k] && $('#' + k)) $('#' + k).value = saved[k]; });
+    if (S.token()) {
+      try {
+        const { user } = await S.api('/api/account');
+        $('#loginHint').innerHTML = `Ingelogd als <b>${S.esc(user.email)}</b>. Je bestelling komt in je account.`;
+        $('#saveWrap').hidden = false;
+        if (!$('#email').value) $('#email').value = user.email;
+        const pr = user.profile || {};
+        for (const k of ['first_name','last_name','company','phone','vat_number']) if (!$('#' + k).value && pr[k]) $('#' + k).value = pr[k];
+        const ad = (user.addresses || [])[0];
+        if (ad && !$('#street').value) for (const k of ['street','house_number','addition','postal_code','city','country']) if (ad[k]) $('#' + k).value = ad[k];
+      } catch { /* niet ingelogd */ }
+    }
+    let quote = null;
+    async function load() {
+      try {
+        quote = await S.api('/api/quote', { json: { items: items.map(S.toItem), shipping } });
+        $('#err').textContent = '';
+        $('#lines').innerHTML = quote.lines.map((l, i) => `<li><strong>${l.amount} × ${S.esc(l.title)}</strong><span>${S.eur(l.incl)}</span><small>${S.esc(S.lineSummary(items[i]))}</small></li>`).join('');
+        const t = quote.totals;
+        $('#sub').textContent = S.eur(t.total_incl - t.shipping_incl);
+        $('#shipLabel').textContent = t.shipping_label;
+        $('#ship').textContent = t.shipping_incl ? S.eur(t.shipping_incl) : 'gratis';
+        $('#tot').textContent = S.eur(t.total_incl);
+        $('#pay').textContent = `Betalen · ${S.eur(t.total_incl)}`;
+        $('#vatNote').textContent = t.vat_exempt ? 'Bijzondere vrijstellingsregeling kleine ondernemingen: er wordt geen btw aangerekend.' : `Inclusief ${S.eur(t.vat)} btw.`;
+        $('#shipOpts').innerHTML = quote.shipping_options.map((o) => `<label class="radio-card"><input type="radio" name="ship" value="${o.id}" ${o.id === t.shipping_id ? 'checked' : ''}><span><b>${S.esc(o.label)}</b>${o.id === 'pickup' ? '<br><small class="muted">We laten je weten wanneer je bestelling klaarligt.</small>' : ''}</span><b>${o.incl ? S.eur(o.incl) : 'gratis'}</b></label>`).join('');
+        document.querySelectorAll('input[name=ship]').forEach((r) => (r.onchange = () => { shipping = r.value; S.store.set('ap-ship', shipping); load(); }));
+      } catch (e) {
+        $('#err').innerHTML = `${S.esc(e.message)} <a class="accent" href="winkel.html#winkelmand">Winkelmand aanpassen</a>`;
+        $('#pay').disabled = true;
+      }
+    }
+    await load();
+    $('#co').onsubmit = async (e) => {
+      e.preventDefault();
+      document.querySelectorAll('.bad').forEach((x) => x.classList.remove('bad'));
+      const v = Object.fromEntries(F.map((k) => [k, ($('#' + k).value || '').trim()]));
+      const req = ['first_name','last_name','email','street','house_number','postal_code','city'].filter((k) => !v[k]);
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email) && !req.includes('email')) req.push('email');
+      if (req.length) { req.forEach((k) => $('#' + k).classList.add('bad')); $('#' + req[0]).focus(); $('#err').textContent = 'Vul de gemarkeerde velden in.'; return; }
+      if (!$('#terms').checked) { $('#err').textContent = 'Vink de algemene voorwaarden aan.'; return; }
+      S.store.set('ap-details', v);
+      $('#pay').disabled = true; $('#pay').textContent = 'Even geduld…'; $('#err').textContent = '';
+      try {
+        const r = await S.api('/api/checkout', { json: {
+          items: items.map(S.toItem), shipping, accept_terms: true, remarks: v.remarks, save_details: $('#save_details').checked,
+          customer: { email: v.email, phone: v.phone, vat_number: v.vat_number },
+          address: { company: v.company, first_name: v.first_name, last_name: v.last_name, street: v.street, house_number: v.house_number, addition: v.addition, postal_code: v.postal_code, city: v.city, country: v.country },
+          return_url: location.origin + location.pathname.replace(/afrekenen\.html$/, 'bedankt.html'),
+        } });
+        location.href = r.checkout_url;
+      } catch (err) {
+        $('#err').textContent = err.message; $('#pay').disabled = false; load();
+      }
+    };
+  })();
+  </script>
+</body>
+</html>

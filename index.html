@@ -25,6 +25,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/shop.css">
+  <meta name="ap-shop-api" content="https://putteman-shop-api.spreclamebureau.workers.dev">
 </head>
 <body>
   <div class="grain"></div>
@@ -40,9 +42,14 @@
       <div class="menu">
         <a href="#diensten">Diensten</a>
         <a href="#portfolio">Portfolio</a>
+        <a href="winkel.html">Webshop</a>
         <a href="#contact">Contact</a>
       </div>
-      <a class="nav-cta" href="mailto:info@atelier-putteman.be">Offerte aanvragen</a>
+      <div class="nav-tools">
+        <a class="m-shop" href="winkel.html">Webshop</a>
+        <a class="nav-cta" href="mailto:info@atelier-putteman.be">Offerte aanvragen</a>
+        <button class="icon-btn" type="button" data-open-cart aria-label="Winkelmand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><span class="cart-count" hidden>0</span></button>
+      </div>
     </nav>
   </header>
 
@@ -154,6 +161,20 @@
       </div>
     </section>
 
+    <section class="section" id="webshop">
+      <div class="container">
+        <div class="shop-teaser reveal">
+          <div class="section-title" style="margin:0">
+            <div class="eyebrow">Nieuw: webshop</div>
+            <h2>Jouw naam, tekst of logo. Online besteld.</h2>
+            <p>T-shirts, hoodies, mokken, tassen en petten, gepersonaliseerd zoals jij het wil. Kies, personaliseer en betaal veilig online. Wij doen de rest.</p>
+            <div class="hero-actions" style="margin-top:24px"><a class="btn magnetic" href="winkel.html">Naar de webshop</a></div>
+          </div>
+          <div class="mini product-grid" id="shopTeaser" style="padding:0"></div>
+        </div>
+      </div>
+    </section>
+
     <section class="section" id="portfolio">
       <div class="container">
         <div class="section-title reveal">
@@ -253,10 +274,14 @@
 
   <footer>
     <div class="container footer-inner">
-      <span>© 2026 Atelier Putteman</span>
-      <span>Gepersonaliseerde artikelen • Drukwerk • Grafisch design</span>
+      <span>© 2026 Atelier Putteman · een handelsnaam van CS Group CommV · BE 1045.487.873</span>
+      <span><a href="winkel.html">Webshop</a> · <a href="algemene-voorwaarden.html">Algemene voorwaarden</a> · <a href="privacyverklaring.html">Privacy</a></span>
     </div>
   </footer>
   <script src="assets/js/app.js"></script>
+  <script src="assets/js/shop.js"></script>
+  <script>
+    window.APShop.catalog().then((c) => { document.getElementById('shopTeaser').innerHTML = c.products.slice(0, 3).map(window.APShop.cardHtml).join(''); }).catch(() => { document.getElementById('webshop').querySelector('.mini').remove(); });
+  </script>
 </body>
 </html>
