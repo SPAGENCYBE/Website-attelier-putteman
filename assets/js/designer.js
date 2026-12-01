@@ -58,7 +58,7 @@
     hoodie: {
       sides: { front: [190, 198, 120, 126], back: [168, 168, 164, 200] },
       photo: {
-        front: { src: '../img/mockup/hoodie-voor.webp', zone: [0.317, 0.385, 0.3327, 0.2551] },
+        front: { src: '../img/mockup/hoodie-voor.webp', zone: [0.317, 0.215, 0.3327, 0.2551] },
         back: { src: '../img/mockup/hoodie-achter.webp', zone: [0.2989, 0.3429, 0.4059, 0.3829] },
       },
       draw(side, [c]) {
