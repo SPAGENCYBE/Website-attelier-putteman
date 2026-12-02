@@ -22,11 +22,19 @@
   function demoBanner() {
     if (document.getElementById('apDemo')) return;
     const b = document.createElement('div'); b.id = 'apDemo'; b.className = 'demo-banner';
-    b.textContent = 'Testversie van de webshop — ontwerpen en winkelmand werken, bestellen staat nog uit.';
+    b.innerHTML = 'Testversie van de webshop — ontwerpen en winkelmand werken, bestellen staat nog uit. · <a href="admin.html" style="color:inherit;text-decoration:underline">Beheerpagina bekijken</a>';
     document.body.prepend(b);
   }
+  // testversie: wat je in de test-beheerpagina (admin.html) aanpast, staat in deze browser bewaard
+  function demoState() { try { return JSON.parse(localStorage.getItem('ap-admin-demo') || 'null'); } catch { return null; } }
+  function demoCatalog() {
+    const base = window.AP_DEMO_CATALOG, st = demoState();
+    if (!st || !st.catalog) return base;
+    const products = st.catalog.products.filter((p) => p.active).map((p) => ({ ...p, sold_out: p.stock !== null && p.stock <= 0 }));
+    return { categories: [...new Set(products.map((p) => p.category).filter(Boolean))], products, settings: base.settings };
+  }
   function demoApi(path, opts) {
-    const cat = window.AP_DEMO_CATALOG;
+    const cat = demoCatalog();
     if (path === '/api/products') return JSON.parse(JSON.stringify(cat));
     if (path === '/api/upload') {
       const file = opts.body.get('file');
@@ -49,10 +57,19 @@
       const sub = r2(lines.reduce((a, l) => a + l.incl, 0)), shipId = bd.shipping, code = String(bd.discount_code || '').trim().toUpperCase();
       // testversie: één voorbeeldcode, de echte codes beheer je op de beheerpagina
       let disc = 0, derr = null, dcode = null;
-      if (code === 'WELKOM10') { disc = r2(sub * 0.1); dcode = code; } else if (code) derr = 'Deze kortingscode bestaat niet';
-      const opts2 = cat.settings.shipping.map((o) => ({ ...o, incl: o.id === 'ship' && sub - disc >= cat.settings.free_shipping_from ? 0 : o.incl }));
+      const st = demoState(), list = st && st.discounts ? st.discounts : [{ code: 'WELKOM10', type: 'percent', value: 10, active: true }];
+      const dd = list.find((x) => x.active && x.code === code), today = new Date().toISOString().slice(0, 10);
+      let dlabel = null, freeShip = false;
+      if (code && !dd) derr = 'Deze kortingscode bestaat niet';
+      else if (dd && dd.until && today > dd.until) derr = 'Deze kortingscode is verlopen';
+      else if (dd && dd.min && sub < dd.min) derr = `Deze code geldt vanaf ${eur(dd.min)}`;
+      else if (dd) {
+        disc = dd.type === 'fixed' ? Math.min(dd.value, sub) : r2((sub * dd.value) / 100); dcode = dd.code; freeShip = !!dd.free_shipping;
+        dlabel = `Korting ${dd.code} (${[dd.value ? (dd.type === 'fixed' ? eur(dd.value) : String(dd.value).replace('.', ',') + '%') : '', freeShip ? 'gratis verzending' : ''].filter(Boolean).join(' + ')})`;
+      }
+      const opts2 = cat.settings.shipping.map((o) => ({ ...o, incl: o.id === 'ship' && (freeShip || sub - disc >= cat.settings.free_shipping_from) ? 0 : o.incl }));
       const ship = opts2.find((o) => o.id === shipId) || opts2[0];
-      return { lines, discount_error: derr, shipping_options: opts2, totals: { vat_exempt: true, vat: 0, subtotal_incl: sub, discount_incl: disc, discount_code: dcode, discount_label: dcode ? `Korting ${dcode} (10%)` : null, shipping_id: ship.id, shipping_label: ship.label, shipping_incl: ship.incl, total_incl: r2(sub - disc + ship.incl) } };
+      return { lines, discount_error: derr, shipping_options: opts2, totals: { vat_exempt: true, vat: 0, subtotal_incl: sub, discount_incl: disc, discount_code: dcode, discount_label: dlabel, shipping_id: ship.id, shipping_label: ship.label, shipping_incl: ship.incl, total_incl: r2(sub - disc + ship.incl) } };
     }
     throw Object.assign(new Error(DEMO_MSG), { status: 503 });
   }
