@@ -6,6 +6,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const eur = (n) => '€ ' + Number(n || 0).toFixed(2).replace('.', ',');
 const date = (iso) => (iso ? new Date(iso).toLocaleDateString('nl-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
 
+/** "Atelier Putteman" -> Atelier <span>Putteman</span> (laatste woord in de accentkleur). */
+const brandHtml = (name) => { const w = String(name).trim().split(/\s+/); return w.length > 1 ? `${esc(w.slice(0, -1).join(' '))} <span>${esc(w.at(-1))}</span>` : esc(name); };
+
 export function invoiceHtml(order, envIn) {
   // Een uitgereikte factuur toont altijd de verkoper van op het moment van facturatie (ook na de overstap naar de CommV).
   const env = order.invoice_seller ? { ...envIn, SELLER_NAME: order.invoice_seller.name, SELLER_LEGAL: order.invoice_seller.legal, SELLER_ADDRESS: order.invoice_seller.address, SELLER_VAT: order.invoice_seller.vat } : envIn;
@@ -26,7 +29,7 @@ export function invoiceHtml(order, envIn) {
 *{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#1f2933;margin:0;background:#f3f4f6}
 .page{max-width:820px;margin:24px auto;background:#fff;padding:48px;box-shadow:0 10px 30px rgba(0,0,0,.08)}
 .top{display:flex;justify-content:space-between;gap:24px;align-items:flex-start}
-.brand{font-family:Georgia,serif;font-size:28px;font-weight:700;color:#393a2e}.brand span{color:#d9801f}
+.brand{font-family:Georgia,serif;font-size:28px;font-weight:700;color:${esc(env.THEME_DARK || '#393a2e')}}.brand span{color:${esc(env.THEME_ACCENT_TEXT || '#d9801f')}}
 h1{font-size:22px;margin:28px 0 4px}.muted{color:#6b7280}.r{text-align:right}
 .cols{display:flex;gap:40px;margin:24px 0}.cols div{flex:1;font-size:14px;line-height:1.55}
 table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}th{text-align:left;border-bottom:2px solid #1f2933;padding:8px 6px}
@@ -35,12 +38,12 @@ td{border-bottom:1px solid #e5e7eb;padding:10px 6px;vertical-align:top}td small{
 .tot .big{font-size:18px;font-weight:900;border-top:2px solid #1f2933;margin-top:6px;padding-top:8px}
 .note{margin-top:28px;padding:12px 14px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;font-size:13px}
 .foot{margin-top:36px;font-size:12px;color:#6b7280;border-top:1px solid #e5e7eb;padding-top:12px}
-.print{position:fixed;right:20px;bottom:20px;background:#4e513f;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-weight:700;cursor:pointer}
+.print{position:fixed;right:20px;bottom:20px;background:${esc(env.THEME_DARK || '#4e513f')};color:#fff;border:0;border-radius:10px;padding:12px 18px;font-weight:700;cursor:pointer}
 @media print{body{background:#fff}.page{box-shadow:none;margin:0;padding:0}.print{display:none}}
 </style></head><body>
 <div class="page">
   <div class="top">
-    <div><div class="brand">Atelier <span>Putteman</span></div><div class="muted" style="font-size:13px">uniek gemaakt, perfect afgewerkt</div></div>
+    <div><div class="brand">${brandHtml(env.SHOP_NAME || 'Atelier Putteman')}</div>${env.SHOP_TAGLINE !== '' ? `<div class="muted" style="font-size:13px">${esc(env.SHOP_TAGLINE ?? 'uniek gemaakt, perfect afgewerkt')}</div>` : ''}</div>
     <div style="font-size:13px;line-height:1.55" class="r">${who}<br>${esc(env.SELLER_ADDRESS || '')}${env.SELLER_VAT ? `<br>BTW ${esc(env.SELLER_VAT)}` : ''}<br>${esc(env.SELLER_EMAIL || 'info@atelier-putteman.be')}</div>
   </div>
   <h1>${esc(title)}</h1>
@@ -51,10 +54,11 @@ td{border-bottom:1px solid #e5e7eb;padding:10px 6px;vertical-align:top}td small{
   </div>
   <table><thead><tr><th>Omschrijving</th><th class="r">Aantal</th><th class="r">${ex ? 'Prijs' : 'Prijs excl.'}</th>${ex ? '' : '<th class="r">Btw</th>'}<th class="r">${ex ? 'Totaal' : 'Totaal excl.'}</th></tr></thead>
   <tbody>${rows}
+    ${t.discount_incl ? `<tr><td>${esc(t.discount_label || 'Korting')}</td><td class="r">1</td><td class="r">- ${eur(t.discount_excl)}</td>${vcol}<td class="r">- ${eur(t.discount_excl)}</td></tr>` : ''}
     <tr><td>${esc(t.shipping_label || 'Verzending')}</td><td class="r">1</td><td class="r">${eur(t.shipping_excl)}</td>${vcol}<td class="r">${eur(t.shipping_excl)}</td></tr>
   </tbody></table>
   <div class="tot">
-    ${ex ? '' : `<div><span>Totaal excl. btw</span><span>${eur(t.subtotal_excl + t.shipping_excl)}</span></div>
+    ${ex ? '' : `<div><span>Totaal excl. btw</span><span>${eur(t.subtotal_excl - (t.discount_excl || 0) + t.shipping_excl)}</span></div>
     <div><span>Btw 21%</span><span>${eur(t.vat)}</span></div>`}
     <div class="big"><span>Totaal</span><span>${eur(t.total_incl)}</span></div>
   </div>

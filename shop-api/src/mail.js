@@ -42,6 +42,7 @@ function table(order, withFiles) {
   }).join('');
   const t = order.totals;
   return `<table width="100%" cellpadding="6" style="border-collapse:collapse">${rows}
+    ${t.discount_incl ? `<tr><td>${esc(t.discount_label || 'Korting')}</td><td align="right">- ${eur(t.discount_incl)}</td></tr>` : ''}
     <tr><td>${esc(t.shipping_label)}</td><td align="right">${eur(t.shipping_incl)}</td></tr>
     <tr><td><b>Totaal</b></td><td align="right"><b>${eur(t.total_incl)}</b></td></tr></table>`;
 }

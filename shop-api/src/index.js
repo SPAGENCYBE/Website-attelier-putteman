@@ -1,4 +1,4 @@
-// Atelier Putteman — webshop-backend (Cloudflare Worker)
+// Webshop-backend (Cloudflare Worker) — basis van het SP Reclamebureau Shop-pakket, eerste klant Atelier Putteman
 // Eigen producten (vast of gepersonaliseerd), Mollie-betalingen, klantaccounts en facturen.
 //
 // Routes
@@ -18,6 +18,7 @@
 
 import { getCatalog, saveCatalog, publicCatalog, priceLine } from './catalog.js';
 import { orderTotals, shippingOptions, round2, vatRate, isExempt } from './pricing.js';
+import { getDiscounts, saveDiscounts, resolveDiscount, countUse } from './discounts.js';
 import * as mollie from './mollie.js';
 import { notifyPaid, notifyStatus, notifyNewTransfer } from './mail.js';
 import { adminPage } from './admin.js';
@@ -118,7 +119,7 @@ async function fileUrl(env, key) {
 }
 
 /** Prijst de hele winkelmand op de server. */
-async function priceCart(env, items, shippingId) {
+async function priceCart(env, items, shippingId, code) {
   if (!Array.isArray(items) || items.length < 1 || items.length > 30) throw new Error('Je winkelmand is leeg');
   const cat = await getCatalog(env);
   const rate = vatRate(env);
@@ -136,7 +137,10 @@ async function priceCart(env, items, shippingId) {
     const p = cat.products.find((x) => x.slug === slug);
     if (p.stock !== null && q > p.stock) throw new Error(`${p.title}: nog ${p.stock} op voorraad`);
   }
-  return { lines, totals: orderTotals(lines, env, shippingId) };
+  const sub = round2(lines.reduce((s, l) => s + l.incl, 0));
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' });
+  const dr = await resolveDiscount(env, code, sub, today);
+  return { lines, totals: orderTotals(lines, env, shippingId, dr.discount || null), discount_error: dr.error || null, discount: dr.discount || null };
 }
 
 // ---------- route handlers ----------
@@ -172,11 +176,12 @@ async function handleProductImage(env, key) {
 async function handleQuote(req, env) {
   const body = await req.json().catch(() => null);
   try {
-    const { lines, totals } = await priceCart(env, body && body.items, body && body.shipping);
+    const { lines, totals, discount_error, discount } = await priceCart(env, body && body.items, body && body.shipping, body && body.discount_code);
     return json({
+      discount_error,
       lines: lines.map((l) => ({ slug: l.slug, title: l.title, amount: l.amount, unit_incl: l.unit_incl, incl: l.incl, summary: l.summary })),
       totals,
-      shipping_options: shippingOptions(env, totals.total_incl - totals.shipping_incl),
+      shipping_options: shippingOptions(env, totals.subtotal_incl - totals.discount_incl, !!(discount && discount.free_shipping)),
     });
   } catch (e) {
     return json({ error: e.message }, 400);
@@ -209,7 +214,8 @@ async function handleCheckout(req, env) {
 
   let priced;
   try {
-    priced = await priceCart(env, body.items, body.shipping);
+    priced = await priceCart(env, body.items, body.shipping, body.discount_code);
+    if (priced.discount_error) throw new Error(priced.discount_error);
   } catch (e) {
     return json({ error: e.message }, 400);
   }
@@ -219,7 +225,7 @@ async function handleCheckout(req, env) {
   }
 
   const d = new Date();
-  const id = `AP${d.toISOString().slice(2, 10).replace(/-/g, '')}-${rid(3).toUpperCase()}`;
+  const id = `${String(env.ORDER_PREFIX || 'AP').replace(/[^A-Z0-9]/gi, '').slice(0, 4).toUpperCase() || 'AP'}${d.toISOString().slice(2, 10).replace(/-/g, '')}-${rid(3).toUpperCase()}`;
   const order = {
     id, token: rid(16), status: 'awaiting_payment', created_at: d.toISOString(),
     customer, address, lines: priced.lines, totals: priced.totals,
@@ -280,6 +286,7 @@ async function markPaid(env, order, label) {
     if (p && p.stock !== null) { p.stock = Math.max(0, p.stock - l.amount); changed = true; }
   }
   if (changed) await saveCatalog(env, cat);
+  if (order.totals.discount_code) await countUse(env, order.totals.discount_code).catch(() => {});
   await saveOrder(env, order);
   await notifyPaid(env, order).catch((e) => console.error('mail', e));
 }
@@ -443,6 +450,10 @@ async function handleAdmin(req, env, url, p) {
     try { return json({ ok: true, catalog: await saveCatalog(env, await req.json()) }); } catch (e) { return json({ error: e.message }, 400); }
   }
   if (p === '/api/admin/image' && req.method === 'POST') return adminImage(req, env);
+  if (p === '/api/admin/discounts' && req.method === 'GET') return json({ discounts: await getDiscounts(env) });
+  if (p === '/api/admin/discounts' && req.method === 'PUT') {
+    try { const b = await req.json(); return json({ ok: true, discounts: await saveDiscounts(env, b && b.discounts) }); } catch (e) { return json({ error: e.message }, 400); }
+  }
   return json({ error: 'Niet gevonden' }, 404);
 }
 

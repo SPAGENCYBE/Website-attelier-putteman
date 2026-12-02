@@ -45,10 +45,14 @@
         unit = Math.round(unit * 100) / 100;
         lines.push({ slug: p.slug, title: p.title, amount: it.qty, unit_incl: unit, incl: Math.round(unit * it.qty * 100) / 100, summary: '' });
       }
-      const sub = Math.round(lines.reduce((a, l) => a + l.incl, 0) * 100) / 100, shipId = JSON.parse(opts.body).shipping;
-      const opts2 = cat.settings.shipping.map((o) => ({ ...o, incl: o.id === 'ship' && sub >= cat.settings.free_shipping_from ? 0 : o.incl }));
+      const r2 = (n) => Math.round(n * 100) / 100, bd = JSON.parse(opts.body);
+      const sub = r2(lines.reduce((a, l) => a + l.incl, 0)), shipId = bd.shipping, code = String(bd.discount_code || '').trim().toUpperCase();
+      // testversie: één voorbeeldcode, de echte codes beheer je op de beheerpagina
+      let disc = 0, derr = null, dcode = null;
+      if (code === 'WELKOM10') { disc = r2(sub * 0.1); dcode = code; } else if (code) derr = 'Deze kortingscode bestaat niet';
+      const opts2 = cat.settings.shipping.map((o) => ({ ...o, incl: o.id === 'ship' && sub - disc >= cat.settings.free_shipping_from ? 0 : o.incl }));
       const ship = opts2.find((o) => o.id === shipId) || opts2[0];
-      return { lines, shipping_options: opts2, totals: { vat_exempt: true, vat: 0, shipping_id: ship.id, shipping_label: ship.label, shipping_incl: ship.incl, total_incl: Math.round((sub + ship.incl) * 100) / 100 } };
+      return { lines, discount_error: derr, shipping_options: opts2, totals: { vat_exempt: true, vat: 0, subtotal_incl: sub, discount_incl: disc, discount_code: dcode, discount_label: dcode ? `Korting ${dcode} (10%)` : null, shipping_id: ship.id, shipping_label: ship.label, shipping_incl: ship.incl, total_incl: r2(sub - disc + ship.incl) } };
     }
     throw Object.assign(new Error(DEMO_MSG), { status: 503 });
   }

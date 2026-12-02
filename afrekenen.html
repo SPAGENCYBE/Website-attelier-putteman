@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="assets/css/fonts.css">
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/shop.css">
+  <link rel="stylesheet" href="assets/css/theme.css">
 </head>
 <body>
   <div class="grain"></div>
@@ -81,7 +82,10 @@
         <aside class="panel summary">
           <h3>Overzicht</h3>
           <ul class="sum-lines" id="lines"></ul>
+          <div class="code-row"><input id="dcode" placeholder="Kortingscode" autocomplete="off" aria-label="Kortingscode"><button type="button" class="btn secondary" id="dapply">Toepassen</button></div>
+          <div class="small" id="dmsg" aria-live="polite"></div>
           <div class="sum-row"><span>Subtotaal</span><span id="sub">–</span></div>
+          <div class="sum-row disc" id="discRow" hidden><span id="discLabel">Korting</span><span id="disc"></span></div>
           <div class="sum-row" style="margin-top:6px"><span id="shipLabel">Verzending</span><span id="ship">–</span></div>
           <div class="sum-row total" style="margin:14px 0"><span>Totaal</span><span id="tot">–</span></div>
           <p class="muted small" id="vatNote"></p>
@@ -126,14 +130,24 @@
         if (ad && !$('#street').value) for (const k of ['street','house_number','addition','postal_code','city','country']) if (ad[k]) $('#' + k).value = ad[k];
       } catch { /* niet ingelogd */ }
     }
-    let quote = null;
+    let quote = null, code = S.store.get('ap-code', '');
+    $('#dcode').value = code;
+    const applyCode = () => { code = $('#dcode').value.trim().toUpperCase(); S.store.set('ap-code', code); load(); };
+    $('#dapply').onclick = applyCode;
+    $('#dcode').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); applyCode(); } };
     async function load() {
       try {
-        quote = await S.api('/api/quote', { json: { items: items.map(S.toItem), shipping } });
+        quote = await S.api('/api/quote', { json: { items: items.map(S.toItem), shipping, discount_code: code } });
         $('#err').textContent = '';
         $('#lines').innerHTML = quote.lines.map((l, i) => `<li><strong>${l.amount} × ${S.esc(l.title)}</strong><span>${S.eur(l.incl)}</span><small>${S.esc(S.lineSummary(items[i]))}</small></li>`).join('');
         const t = quote.totals;
-        $('#sub').textContent = S.eur(t.total_incl - t.shipping_incl);
+        $('#sub').textContent = S.eur(t.subtotal_incl ?? (t.total_incl - t.shipping_incl));
+        $('#discRow').hidden = !t.discount_incl;
+        if (t.discount_incl) { $('#discLabel').textContent = t.discount_label; $('#disc').textContent = '− ' + S.eur(t.discount_incl); }
+        const dm = $('#dmsg');
+        if (quote.discount_error) { dm.className = 'small err-msg'; dm.textContent = quote.discount_error; }
+        else if (t.discount_code) { dm.className = 'small ok-msg'; dm.textContent = `Code ${t.discount_code} toegepast ✓`; }
+        else dm.textContent = '';
         $('#shipLabel').textContent = t.shipping_label;
         $('#ship').textContent = t.shipping_incl ? S.eur(t.shipping_incl) : 'gratis';
         $('#tot').textContent = S.eur(t.total_incl);
@@ -160,12 +174,12 @@
       $('#pay').disabled = true; $('#pay').textContent = 'Even geduld…'; $('#err').textContent = '';
       try {
         const r = await S.api('/api/checkout', { json: {
-          items: items.map(S.toItem), shipping, accept_terms: true, remarks: v.remarks, save_details: $('#save_details').checked,
+          items: items.map(S.toItem), shipping, discount_code: quote && quote.totals.discount_code ? code : '', accept_terms: true, remarks: v.remarks, save_details: $('#save_details').checked,
           customer: { email: v.email, phone: v.phone, vat_number: v.vat_number },
           address: { company: v.company, first_name: v.first_name, last_name: v.last_name, street: v.street, house_number: v.house_number, addition: v.addition, postal_code: v.postal_code, city: v.city, country: v.country },
           return_url: location.origin + location.pathname.replace(/afrekenen\.html$/, 'bedankt.html'),
         } });
-        location.href = r.checkout_url;
+        S.store.set('ap-code', ''); location.href = r.checkout_url;
       } catch (err) {
         $('#err').textContent = err.message; $('#pay').disabled = false; load();
       }

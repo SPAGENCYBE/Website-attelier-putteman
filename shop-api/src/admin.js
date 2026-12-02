@@ -2,13 +2,15 @@
 // Tab "Bestellingen": overzicht, personalisatie + bestanden, status wijzigen (klant krijgt een mail).
 // Tab "Producten": producten toevoegen, aanpassen, foto's opladen, maten/kleuren en personalisatievelden.
 
+import { ADMIN_EXTRA } from './admin-extra.js';
+
 export function adminPage(env) {
   const shop = String((env && env.SHOP_NAME) || 'Atelier Putteman').replace(/[<>&"]/g, '');
   return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Beheer | ${shop}</title>
 <style>
-:root{--g:#4e513f;--d:#2f3026;--o:#ffa239;--b:#d8c9a7;--w:#fffaf0;--m:rgba(216,201,167,.75);--l:rgba(216,201,167,.2)}
-*{box-sizing:border-box}body{font-family:Inter,system-ui,Arial,sans-serif;background:var(--d);color:var(--w);margin:0}
+:root{--g:#4e513f;--d:#2f3026;--o:${String((env && env.THEME_ACCENT) || '#ffa239').replace(/[^#0-9a-fA-F]/g, '')};--b:#d8c9a7;--w:#fffaf0;--m:rgba(216,201,167,.75);--l:rgba(216,201,167,.2)}
+[hidden]{display:none!important}*{box-sizing:border-box}body{font-family:Inter,system-ui,Arial,sans-serif;background:var(--d);color:var(--w);margin:0}
 header{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--l);position:sticky;top:0;background:rgba(47,48,38,.95);z-index:5}
 h1{font-family:Georgia,serif;font-size:22px;margin:0}.tabs{display:flex;gap:8px}
 .tab{background:transparent;color:var(--m);border:1px solid var(--l);border-radius:999px;padding:8px 16px;font-weight:700;cursor:pointer}
@@ -34,12 +36,16 @@ label{font-size:12px;color:var(--m);font-weight:700;display:block;margin:8px 0 4
 .proof{float:right;width:120px;height:120px;object-fit:contain;border-radius:10px;background:#f3efe6;margin:0 0 8px 12px}
 .err{color:#ffb4b4}.ok{color:#a7f3a0}#login{max-width:380px;margin:80px auto}
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.small{font-size:13px}.thumbs .mainbtn{top:auto;bottom:2px;right:2px;background:rgba(0,0,0,.55);color:#fff;border:0}.mainlbl{position:absolute;left:4px;bottom:4px;font-size:11px;background:var(--o);color:var(--d);border-radius:6px;padding:1px 6px;font-weight:800}
+.dropz{display:block;border:2px dashed var(--l);border-radius:12px;padding:18px;text-align:center;margin:10px 0;cursor:pointer;color:var(--m);font-size:14px}.dropz.over{border-color:var(--o);background:rgba(255,162,57,.08)}.dropz b{color:var(--w)}
 </style></head><body>
 <div id="login" class="card" hidden><h1>${shop} — beheer</h1><label>Beheerwachtwoord</label><input id="pw" type="password" autocomplete="current-password"><p><button id="go">Inloggen</button> <span id="lerr" class="err"></span></p></div>
 <div id="app" hidden>
-<header><h1>${shop}</h1><div class="tabs"><button class="tab on" data-t="orders">Bestellingen</button><button class="tab" data-t="products">Producten</button></div><button class="sec" id="out">Uitloggen</button></header>
+<header><h1>${shop}</h1><div class="tabs"><button class="tab on" data-t="orders">Bestellingen</button><button class="tab" data-t="products">Producten</button><button class="tab" data-t="discounts">Kortingscodes</button></div><button class="sec" id="out">Uitloggen</button></header>
 <main><section id="t-orders"><div class="filters" id="ofilter"></div><p class="muted" id="oinfo">Laden…</p><div id="olist"></div></section>
-<section id="t-products" hidden><div class="row"><p class="muted">Klik op een product om het aan te passen. Wijzigingen staan meteen online na "Opslaan".</p><button id="padd">+ Nieuw product</button></div><div class="plist" id="plist"></div><div id="pedit"></div></section></main>
+<section id="t-products" hidden><div class="row"><p class="muted">Klik op een product om het aan te passen. Wijzigingen staan meteen online na "Opslaan".</p><span class="tools"><button class="sec" id="pimp">Importeren uit Excel</button> <button class="sec" id="pexp">Exporteren</button> <button id="padd">+ Nieuw product</button></span></div>
+<p class="muted small" id="ptools">Veel producten tegelijk? Vul het <a href="#" id="pvb" style="color:var(--o)">voorbeeldbestand</a> in (Excel), en laad het op met "Importeren". Bestaande producten met dezelfde titel of code worden bijgewerkt, bv. om prijzen te wijzigen. <input type="file" id="pimpfile" accept=".xlsx,.csv,text/csv" hidden><span id="pimpmsg"></span></p><div class="plist" id="plist"></div><div id="pedit"></div></section>
+<section id="t-discounts" hidden><div class="row"><p class="muted">Klanten vullen de code in bij het afrekenen. De korting wordt op de server berekend en staat op de factuur.</p><span><button class="sec" id="dadd">+ Nieuwe code</button> <button id="dsave">Opslaan</button></span></div><p id="dmsg"></p><div id="dlist"></div></section></main>
 </div>
 <script>
 const $=s=>document.querySelector(s);
@@ -51,7 +57,7 @@ function logout(){sessionStorage.removeItem('ap-admin');KEY='';$('#app').hidden=
 $('#go').onclick=async()=>{KEY=$('#pw').value;try{await api('/api/admin/orders');sessionStorage.setItem('ap-admin',KEY);start();}catch(e){$('#lerr').textContent='Verkeerd wachtwoord';}};
 $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#go').click();};
 $('#out').onclick=logout;
-document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));$('#t-orders').hidden=b.dataset.t!=='orders';$('#t-products').hidden=b.dataset.t!=='products';if(b.dataset.t==='products')loadProducts();});
+document.querySelectorAll('.tab[data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab[data-t]').forEach(x=>x.classList.toggle('on',x===b));['orders','products','discounts'].forEach(t=>$('#t-'+t).hidden=b.dataset.t!==t);if(b.dataset.t==='products')loadProducts();if(b.dataset.t==='discounts')loadDiscounts().catch(e=>$('#dmsg').textContent=e.message);});
 
 /* ---------- bestellingen ---------- */
 const FLT=[['todo','Te doen'],['all','Alles'],['open','Niet betaald']];let flt='todo',ORDERS=[];
@@ -89,8 +95,8 @@ function renderPlist(){$('#plist').innerHTML=CAT.products.map((p,i)=>'<div class
   document.querySelectorAll('.pcard').forEach(c=>c.onclick=()=>edit(+c.dataset.i));}
 $('#padd').onclick=()=>{CAT.products.push({slug:'nieuw-product-'+Date.now().toString(36),title:'Nieuw product',category:CAT.categories[0]||'',short:'',description:'',price:10,images:[],active:false,stock:null,lead_time:'3 à 5 werkdagen',max_qty:50,variants:[],fields:[]});edit(CAT.products.length-1);};
 function edit(i){cur=i;const p=CAT.products[i];
-  $('#plist').hidden=true;$('#padd').hidden=true;
-  $('#pedit').innerHTML='<div class="card"><div class="row"><h2 style="margin:0">'+esc(p.title)+'</h2><span><button class="sec" id="pback">← Terug</button> <button id="psave">Opslaan</button></span></div>'
+  $('#plist').hidden=true;$('#padd').hidden=true;$('#ptools').hidden=true;
+  $('#pedit').innerHTML='<div class="card"><div class="row"><h2 style="margin:0">'+esc(p.title)+'</h2><span><button class="sec" id="pback">← Terug</button> <button class="sec" id="pdup">Dupliceren</button> <button id="psave">Opslaan</button></span></div>'
   +'<div class="grid"><div><label>Titel</label><input data-k="title" value="'+esc(p.title)+'"></div><div><label>Korte naam (in de link)</label><input data-k="slug" value="'+esc(p.slug)+'"></div>'
   +'<div><label>Categorie</label><input data-k="category" list="cats" value="'+esc(p.category)+'"><datalist id="cats">'+CAT.categories.map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist></div>'
   +'<div><label>Prijs per stuk (€)</label><input data-k="price" type="number" step="0.01" min="0" value="'+p.price+'"></div>'
@@ -99,7 +105,7 @@ function edit(i){cur=i;const p=CAT.products[i];
   +'<div><label>Max. aantal per bestelling</label><input data-k="max_qty" type="number" min="1" value="'+p.max_qty+'"></div>'
   +'<div><label>Zichtbaar in de shop</label><select data-k="active"><option value="1"'+(p.active?' selected':'')+'>Ja</option><option value="0"'+(p.active?'':' selected')+'>Nee, verborgen</option></select></div></div>'
   +'<label>Korte omschrijving</label><input data-k="short" value="'+esc(p.short)+'"><label>Volledige omschrijving</label><textarea data-k="description" rows="4">'+esc(p.description)+'</textarea>'
-  +'<label>Foto\\'s (eerste = hoofdfoto)</label><div class="thumbs">'+p.images.map((u,j)=>'<div><img src="'+esc(img(u))+'"><button class="del" data-rmimg="'+j+'">×</button></div>').join('')+'</div><p><input type="file" id="pimg" accept="image/jpeg,image/png,image/webp" multiple style="width:auto"> <span id="pimgs" class="muted"></span></p>'
+  +'<label>Foto\\'s (eerste = hoofdfoto)</label><div class="thumbs">'+p.images.map((u,j)=>'<div><img src="'+esc(img(u))+'"><button class="del" data-rmimg="'+j+'">×</button>'+(j?'<button class="sec mainbtn" data-main="'+j+'" title="Maak hoofdfoto">★</button>':'<span class="mainlbl">hoofdfoto</span>')+'</div>').join('')+'</div><label class="dropz" id="pdrop"><input type="file" id="pimg" accept="image/jpeg,image/png,image/webp" multiple hidden><b>Sleep foto\\'s hierheen</b> of klik om te kiezen <span id="pimgs" class="muted"></span></label>'
   +'<h3>Keuzes (bv. maat, kleur)</h3>'+p.variants.map((v,j)=>'<div class="sub"><div class="row"><input style="max-width:220px" data-v="'+j+'" data-vk="name" value="'+esc(v.name)+'"><button class="del" data-rmv="'+j+'">Verwijder keuze</button></div><label>Waarden — één per regel, meerprijs na |  (bv. XXL|2)</label><textarea rows="3" data-v="'+j+'" data-vk="values">'+esc(v.values.map(x=>x.label+(x.extra?'|'+x.extra:'')).join('\\n'))+'</textarea></div>').join('')
   +'<button class="sec" id="addv">+ Keuze toevoegen</button>'
   +'<h3>Personalisatie</h3>'+p.fields.map((f,j)=>'<div class="sub"><div class="grid"><div><label>Label</label><input data-f2="'+j+'" data-fk="label" value="'+esc(f.label)+'"></div><div><label>Soort</label><select data-f2="'+j+'" data-fk="type">'+[['text','Korte tekst'],['textarea','Lange tekst'],['image','Foto / logo opladen']].map(([v,l])=>'<option value="'+v+'"'+(f.type===v?' selected':'')+'>'+l+'</option>').join('')+'</select></div>'
@@ -119,13 +125,18 @@ function edit(i){cur=i;const p=CAT.products[i];
   $('#pedit').querySelectorAll('[data-rmf]').forEach(b=>b.onclick=()=>{P().fields.splice(+b.dataset.rmf,1);edit(cur);});
   $('#addv').onclick=()=>{P().variants.push({name:'Kleur',values:[]});edit(cur);};
   $('#addf').onclick=()=>{P().fields.push({id:'veld'+(P().fields.length+1),label:'Tekst',type:'text',required:false,max:40,extra:0,help:''});edit(cur);};
-  $('#pback').onclick=async()=>{await loadProducts();$('#pedit').innerHTML='';$('#plist').hidden=false;$('#padd').hidden=false;};
+  $('#pback').onclick=async()=>{await loadProducts();$('#pedit').innerHTML='';$('#plist').hidden=false;$('#padd').hidden=false;$('#ptools').hidden=false;};
   $('#pdel').onclick=()=>{if(!confirm('Product "'+P().title+'" verwijderen?'))return;CAT.products.splice(cur,1);save(true);};
   $('#pdesign').oninput=()=>{const v=$('#pdesign').value.trim();try{P().designer=v?JSON.parse(v):null;$('#pdesign').style.borderColor='';}catch{$('#pdesign').style.borderColor='#ff8080';}};
   $('#psave').onclick=$('#psave2').onclick=()=>save(false);
-  $('#pimg').onchange=async e=>{for(const file of e.target.files){$('#pimgs').textContent='Opladen…';const fd=new FormData();fd.append('file',file);try{const r=await api('/api/admin/image',{method:'POST',body:fd});P().images.push(r.url);}catch(err){alert(err.message);}}edit(cur);};
+  const addImgs=async files=>{if(!files.length)return;$('#pimgs').textContent='Opladen…';const urls=await uploadImages([...files]);P().images.push(...urls);P().images=P().images.slice(0,8);edit(cur);};
+  $('#pimg').onchange=e=>addImgs(e.target.files);
+  const dz=$('#pdrop');dz.ondragover=e=>{e.preventDefault();dz.classList.add('over');};dz.ondragleave=()=>dz.classList.remove('over');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('over');addImgs(e.dataTransfer.files);};
+  $('#pedit').querySelectorAll('[data-main]').forEach(b=>b.onclick=()=>{const j=+b.dataset.main;const [u]=P().images.splice(j,1);P().images.unshift(u);edit(cur);});
+  $('#pdup').onclick=()=>{edit(dupProduct(cur));$('#pmsg').innerHTML='<span class="ok">Kopie gemaakt (nog verborgen). Pas aan en klik op Opslaan.</span>';};
 }
-async function save(back){try{const r=await api('/api/admin/catalog',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(CAT)});CAT=r.catalog;if(back){$('#pedit').innerHTML='';$('#plist').hidden=false;$('#padd').hidden=false;renderPlist();}else{$('#pmsg').innerHTML='<span class="ok">Opgeslagen ✓</span>';}}catch(e){$('#pmsg')?($('#pmsg').innerHTML='<span class="err">'+esc(e.message)+'</span>'):alert(e.message);}}
+async function save(back){try{const r=await api('/api/admin/catalog',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(CAT)});CAT=r.catalog;if(back){$('#pedit').innerHTML='';$('#plist').hidden=false;$('#padd').hidden=false;$('#ptools').hidden=false;renderPlist();}else{$('#pmsg').innerHTML='<span class="ok">Opgeslagen ✓</span>';}}catch(e){$('#pmsg')?($('#pmsg').innerHTML='<span class="err">'+esc(e.message)+'</span>'):alert(e.message);}}
+${ADMIN_EXTRA}
 function start(){$('#login').hidden=true;$('#app').hidden=false;loadOrders();}
 if(KEY)api('/api/admin/orders').then(start).catch(logout);else logout();
 </script></body></html>`;

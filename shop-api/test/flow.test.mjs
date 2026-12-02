@@ -172,6 +172,49 @@ assert.equal(r.data.totals.total_incl, 35.45);
 r = await call('PUT', '/api/admin/catalog', { products: [{ slug: 'x', title: 'X', price: 0 }] }, A);
 assert.equal(r.status, 400);
 
+// 8b. kortingscodes
+r = await call('PUT', '/api/admin/discounts', { discounts: [{ code: 'x' }] }, A);
+assert.equal(r.status, 400);
+r = await call('PUT', '/api/admin/discounts', { discounts: [
+  { code: 'welkom10', type: 'percent', value: 10 },
+  { code: 'TIENEURO', type: 'fixed', value: 10, min: 25, max_uses: 1 },
+  { code: 'OUD', type: 'percent', value: 50, until: '2020-01-01' },
+  { code: 'GRATISVERZ', type: 'fixed', value: 0, free_shipping: true },
+] }, A);
+assert.equal(r.status, 200, JSON.stringify(r.data));
+assert.equal(r.data.discounts[0].code, 'WELKOM10');
+const tas = { slug: 'vaste-tas', qty: 3 }; // 28.50 + 6.95
+r = await call('POST', '/api/quote', { items: [tas], discount_code: 'welkom10' });
+assert.equal(r.data.totals.discount_incl, 2.85);
+assert.equal(r.data.totals.total_incl, 32.6);
+r = await call('POST', '/api/quote', { items: [{ slug: 'vaste-tas', qty: 1 }], discount_code: 'TIENEURO' });
+assert.match(r.data.discount_error, /vanaf € 25,00/);
+assert.equal(r.data.totals.discount_incl, 0);
+r = await call('POST', '/api/quote', { items: [tas], discount_code: 'OUD' });
+assert.match(r.data.discount_error, /verlopen/);
+r = await call('POST', '/api/quote', { items: [tas], discount_code: 'GRATISVERZ' });
+assert.equal(r.data.totals.shipping_incl, 0);
+assert.equal(r.data.shipping_options[0].incl, 0);
+r = await call('POST', '/api/checkout', { items: [tas], customer, address, accept_terms: true, discount_code: 'BESTAATNIET' });
+assert.equal(r.status, 400);
+payment = null;
+r = await call('POST', '/api/checkout', { items: [tas], customer, address, accept_terms: true, discount_code: 'tieneuro' });
+assert.equal(r.status, 200, JSON.stringify(r.data));
+assert.equal(payment.amount.value, '25.45'); // 28.50 - 10 + 6.95
+{
+  const kf = new FormData(); kf.append('id', 'tr_1'); payment.status = 'paid';
+  await worker.fetch(new Request('https://api.test/api/mollie/webhook', { method: 'POST', body: kf }), env);
+  const ko = JSON.parse(kv.get(`order:${r.data.order_id}`));
+  assert.equal(ko.status, 'paid');
+  const fi = await call('GET', `/api/order/${ko.id}/invoice?t=${ko.token}`);
+  assert.match(fi.text, /Korting TIENEURO/);
+  assert.match(mails.at(-1).html + mails.at(-2).html, /Korting TIENEURO/);
+}
+r = await call('POST', '/api/quote', { items: [shirt], discount_code: 'TIENEURO' });
+assert.match(r.data.discount_error, /opgebruikt/);
+r = await call('GET', '/api/admin/discounts', null, A);
+assert.equal(r.data.discounts.find((d) => d.code === 'TIENEURO').uses, 1);
+
 // 9. admin-pagina en account
 r = await call('GET', '/admin');
 assert.match(r.text, /Beheer \| Atelier Putteman/);

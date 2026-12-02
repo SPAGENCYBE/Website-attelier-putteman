@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="assets/css/fonts.css">
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/shop.css">
+  <link rel="stylesheet" href="assets/css/theme.css">
 </head>
 <body>
   <div class="grain"></div>
@@ -65,6 +66,7 @@
     const lead = document.getElementById('tLead'), body = document.getElementById('tBody');
     if (!id || !t) { lead.textContent = 'We hebben geen bestelling gevonden.'; return; }
     const lines = (o) => `<div class="panel"><ul class="sum-lines">${o.lines.map((l) => `<li>${l.proof ? `<img src="${S.esc(l.proof)}" alt="Ontwerp" style="grid-column:1/-1;width:100%;max-width:420px;border-radius:14px;background:#f3efe6">` : ''}<strong>${l.amount} × ${S.esc(l.title)}</strong><span>${S.eur(l.incl)}</span><small>${S.esc(l.summary)}</small></li>`).join('')}</ul>
+      ${o.totals.discount_incl ? `<div class="sum-row"><span>${S.esc(o.totals.discount_label)}</span><span>− ${S.eur(o.totals.discount_incl)}</span></div>` : ''}
       <div class="sum-row"><span>${S.esc(o.totals.shipping_label)}</span><span>${o.totals.shipping_incl ? S.eur(o.totals.shipping_incl) : 'gratis'}</span></div>
       <div class="sum-row total" style="margin-top:10px"><span>Totaal</span><span>${S.eur(o.totals.total_incl)}</span></div>
       <p style="margin-top:16px"><a class="accent" target="_blank" href="${S.API}/api/order/${encodeURIComponent(id)}/invoice?t=${encodeURIComponent(t)}">Bestelbevestiging / factuur bekijken</a></p></div>`;
