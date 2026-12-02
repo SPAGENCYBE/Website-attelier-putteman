@@ -271,7 +271,8 @@
       if (sz.text) parts.push(line('Tekst', sz.text));
       if (cm) parts.push(`<span class="muted">Max. drukzone ${fmtCm(cm[0])} × ${fmtCm(cm[1])} cm</span>`);
       badge.innerHTML = parts.join('');
-      const pi = panel.querySelector('.dz-cm'); if (pi) pi.innerHTML = cm ? `${esc(sc.label)}: maximale drukzone <b>${fmtCm(cm[0])} × ${fmtCm(cm[1])} cm</b>. De afmetingen hierboven zijn de echte grootte op het artikel.` : '';
+      fillDims();
+      const pi = panel.querySelector('.dz-cm'); if (pi) pi.innerHTML = cm ? `${esc(sc.label)}: maximale drukzone <b>${fmtCm(cm[0])} × ${fmtCm(cm[1])} cm</b>. Typ de breedte of hoogte zelf in, de verhouding blijft behouden.` : '';
     }
 
     // ---------- fotorealistische weergave ----------
@@ -499,8 +500,41 @@
     }
     function syncSize() {
       const r = panel.querySelector('#dzSize'); if (r && cur().text) r.value = Math.round(cur().text.size * 100);
+      const r2 = panel.querySelector('#dzScale'); if (r2 && cur().image) r2.value = Math.round(cur().image.scale * 100);
     }
 
+    // afmetingen zelf typen (cm)
+    function dimsHtml(el, show) {
+      const T = TEMPLATES[d.template]; if (!T.cm) return '';
+      return `<div class="dz-dims" data-dims="${el}"${show ? '' : ' hidden'}><span>Afmeting</span>
+        <label>B <input type="number" inputmode="decimal" step="0.1" min="0.5" data-dim="w" aria-label="Breedte in cm"></label><i>×</i>
+        <label>H <input type="number" inputmode="decimal" step="0.1" min="0.5" data-dim="h" aria-label="Hoogte in cm"></label><span>cm</span></div>`;
+    }
+    function fillDims() {
+      const sz = sizesCm(d.template, st.side, cur());
+      panel.querySelectorAll('.dz-dims').forEach((box) => {
+        const v = sz[box.dataset.dims]; box.hidden = !v;
+        if (!v) return;
+        box.querySelectorAll('input').forEach((inp) => {
+          if (document.activeElement === inp) return;
+          inp.value = (Math.round(v[inp.dataset.dim === 'w' ? 0 : 1] * 10) / 10).toString();
+        });
+      });
+    }
+    function applyDim(el, dim, val) {
+      const s = cur(), o = s[el], T = TEMPLATES[d.template], cm = T.cm && (T.cm[st.side] || T.cm.front);
+      if (!o || !cm || !(val > 0)) return;
+      const now = sizesCm(d.template, st.side, s)[el]; if (!now) return;
+      const want = dim === 'w' ? Math.min(val, cm[0]) : Math.min(val, cm[1]);
+      const curV = dim === 'w' ? now[0] : now[1]; if (!(curV > 0)) return;
+      let f = want / curV;
+      // de andere zijde mag de drukzone ook niet overschrijden
+      const other = dim === 'w' ? now[1] * f : now[0] * f, lim = dim === 'w' ? cm[1] : cm[0];
+      if (other > lim) f *= lim / other;
+      if (el === 'image') o.scale = Math.max(0.1, Math.min(1, o.scale * f));
+      else o.size = Math.max(0.03, Math.min(0.5, o.size * f));
+      sel = el; syncSize(); drawStage(); ctx.onChange();
+    }
     function drawPanel() {
       const sc = sideCfg(), s = cur();
       const tf = sc.text_field && field(sc.text_field), imf = sc.image_field && field(sc.image_field);
@@ -511,9 +545,10 @@
           <input type="text" id="dzText" maxlength="${tf.max}" placeholder="${esc(tf.help || 'Typ hier je tekst')}" value="${esc(s.text ? s.text.value : '')}" autocomplete="off">
           <div class="dz-fonts">${FONTS.map((f) => `<button type="button" class="opt dz-font" data-font="${esc(f.id)}" style="font-family:'${esc(f.id)}';font-weight:${f.weight}">${esc(f.label)}</button>`).join('')}</div>
           <div class="dz-row"><div class="dz-inks">${INK.map((c) => `<button type="button" class="dz-ink" data-ink="${c}" style="background:${c}" aria-label="Tekstkleur ${c}"></button>`).join('')}</div>
-            <label class="dz-range">Grootte <input type="range" id="dzSize" min="3" max="50" value="${Math.round((s.text ? s.text.size : 0.16) * 100)}"></label></div></div>` : ''}
+            <label class="dz-range">Grootte <input type="range" id="dzSize" min="3" max="50" value="${Math.round((s.text ? s.text.size : 0.16) * 100)}"></label></div>
+          ${dimsHtml('text', !!(s.text && s.text.value))}</div>` : ''}
         ${imf ? `<div class="dz-block"><div class="opt-label"><span>${esc(imf.label)}${imf.required ? ' *' : ''}${extra(imf)}</span>${s.image ? '<button type="button" class="link-btn" id="dzImgRm">Verwijderen</button>' : ''}</div>
-          ${s.image ? `<label class="dz-range">Grootte <input type="range" id="dzScale" min="10" max="100" value="${Math.round(s.image.scale * 100)}"></label>` : ''}
+          ${s.image ? `<label class="dz-range">Grootte <input type="range" id="dzScale" min="10" max="100" value="${Math.round(s.image.scale * 100)}"></label>${dimsHtml('image', true)}` : ''}
           <label class="drop"><span class="thumb" ${s.image && s.image.preview ? `style="background-image:url('${esc(s.image.preview)}')"` : ''}>${s.image ? (s.image.preview ? '' : '✓') : '＋'}</span>
             <span class="t"><b>${s.image ? esc(s.image.name) : 'Afbeelding opladen'}</b><small>JPG of PNG (PDF kan ook, dan zie je geen voorbeeld)</small></span>
             <input type="file" id="dzFile" accept="image/jpeg,image/png,application/pdf"></label></div>` : ''}
@@ -562,6 +597,13 @@
         const sc2 = panel.querySelector('#dzScale');
         if (sc2) sc2.oninput = (e) => { s.image.scale = e.target.value / 100; sel = 'image'; drawStage(); ctx.onChange(); };
       }
+      panel.querySelectorAll('.dz-dims input').forEach((inp) => {
+        const el = inp.closest('.dz-dims').dataset.dims, go = () => applyDim(el, inp.dataset.dim, parseFloat(String(inp.value).replace(',', '.')));
+        inp.addEventListener('input', go);
+        inp.addEventListener('change', () => { inp.blur(); fillDims(); });
+        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); fillDims(); } });
+      });
+      fillDims();
       panel.querySelector('#dzCenter').onclick = () => { const el = s[sel] || s.text || s.image; if (el) { el.x = 0.5; drawStage(); ctx.onChange(); } };
       markOpts();
     }
