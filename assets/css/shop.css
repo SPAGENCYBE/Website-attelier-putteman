@@ -352,3 +352,4 @@ div.contact-action { cursor: default; }
 .dz-tools { justify-content: space-between; gap: 12px; align-items: flex-start; }
 .dz-cm { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
 .dz-cm b { color: var(--beige); }
+.dz-extra { font-size: 13px; color: var(--beige); background: rgba(255, 162, 57, .1); border: 1px solid rgba(255, 162, 57, .35); border-radius: 12px; padding: 8px 12px; }

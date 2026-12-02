@@ -34,12 +34,13 @@ export const SEED = {
         colors: { Naturel: '#e8e0cc', Wit: '#f7f6f2', Zwart: '#1d1d1b', Olijfgroen: '#4e513f' },
         sides: [
           { id: 'front', label: 'Voorkant', text_field: 'front', image_field: 'logo' },
-          { id: 'back', label: 'Achterkant', text_field: 'back' },
+          { id: 'back', label: 'Achterkant', text_field: 'back', image_field: 'back_logo', extra: 5 },
         ],
       },
       fields: [
         { id: 'front', label: 'Tekst voorkant', type: 'text', required: false, max: 40, extra: 0, help: 'Bijvoorbeeld een naam of korte slogan.' },
-        { id: 'back', label: 'Tekst achterkant', type: 'text', required: false, max: 40, extra: 5, help: '' },
+        { id: 'back', label: 'Tekst achterkant', type: 'text', required: false, max: 40, extra: 0, help: '' },
+        { id: 'back_logo', label: 'Logo of foto achterkant', type: 'image', required: false, extra: 0, help: '' },
         { id: 'logo', label: 'Eigen logo of foto', type: 'image', required: false, extra: 3, help: 'PNG of JPG, liefst met transparante achtergrond.' },
       ],
     },
@@ -61,13 +62,14 @@ export const SEED = {
         colors: { Olijfgroen: '#3f4433', Zwart: '#1d1d1b', Navy: '#1f2a44', Grijs: '#8c8f93' },
         sides: [
           { id: 'front', label: 'Borst', text_field: 'front', image_field: 'logo' },
-          { id: 'back', label: 'Rug', text_field: 'back' },
+          { id: 'back', label: 'Rug', text_field: 'back', image_field: 'back_logo', extra: 6 },
         ],
       },
       fields: [
         { id: 'front', label: 'Tekst op de borst', type: 'text', required: false, max: 30, extra: 0, help: '' },
         { id: 'logo', label: 'Logo of foto', type: 'image', required: false, extra: 0, help: '' },
-        { id: 'back', label: 'Tekst op de rug', type: 'text', required: false, max: 30, extra: 6, help: '' },
+        { id: 'back', label: 'Tekst op de rug', type: 'text', required: false, max: 30, extra: 0, help: '' },
+        { id: 'back_logo', label: 'Logo of foto op de rug', type: 'image', required: false, extra: 0, help: '' },
       ],
     },
     {
@@ -113,6 +115,7 @@ function cleanDesigner(d, fields, variants) {
     label: s(x.label, 30) || 'Ontwerp',
     text_field: ids.has(x.text_field) && kind(x.text_field) !== 'image' ? x.text_field : null,
     image_field: ids.has(x.image_field) && kind(x.image_field) === 'image' ? x.image_field : null,
+    extra: n2(x.extra),
   })).filter((x) => x.text_field || x.image_field);
   if (!sides.length) return null;
   return { template: d.template, color_variant: cv, colors, require_any: !!d.require_any, sides };
@@ -268,6 +271,9 @@ export async function priceLine(cat, itemIn, hasFile) {
       pers.push({ id: f.id, label: f.label, type: f.type, value: text });
     }
     unit += f.extra;
+  }
+  if (p.designer) for (const sd of p.designer.sides) {
+    if (sd.extra && pers.some((x) => x.id === sd.text_field || x.id === sd.image_field)) unit += sd.extra;
   }
   if (p.designer && p.designer.require_any && !pers.length) throw new Error(`${p.title}: voeg een tekst of afbeelding toe aan je ontwerp`);
   unit = Math.round(unit * 100) / 100;

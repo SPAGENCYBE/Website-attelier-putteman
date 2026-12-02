@@ -505,7 +505,8 @@
       const sc = sideCfg(), s = cur();
       const tf = sc.text_field && field(sc.text_field), imf = sc.image_field && field(sc.image_field);
       const extra = (f) => (f && f.extra ? ` <small>(+€ ${f.extra.toFixed(2).replace('.', ',')})</small>` : '');
-      panel.innerHTML = `
+      const sideExtra = sc.extra ? `<div class="dz-extra">${esc(sc.label)} bedrukken: + € ${sc.extra.toFixed(2).replace('.', ',')} (één keer, tekst en afbeelding samen)</div>` : '';
+      panel.innerHTML = `${sideExtra}
         ${tf ? `<div class="dz-block"><div class="opt-label"><span>Tekst${d.sides.length > 1 ? ' — ' + esc(sc.label.toLowerCase()) : ''}${extra(tf)}</span><small class="cnt">${(s.text && s.text.value || '').length}/${tf.max}</small></div>
           <input type="text" id="dzText" maxlength="${tf.max}" placeholder="${esc(tf.help || 'Typ hier je tekst')}" value="${esc(s.text ? s.text.value : '')}" autocomplete="off">
           <div class="dz-fonts">${FONTS.map((f) => `<button type="button" class="opt dz-font" data-font="${esc(f.id)}" style="font-family:'${esc(f.id)}';font-weight:${f.weight}">${esc(f.label)}</button>`).join('')}</div>

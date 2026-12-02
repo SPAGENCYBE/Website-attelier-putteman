@@ -39,7 +39,9 @@
         const p = cat.products.find((x) => x.slug === it.slug); if (!p) throw new Error('Een product in je winkelmand bestaat niet meer');
         let unit = p.price;
         for (const v of p.variants) { const val = v.values.find((x) => x.label === (it.variants || {})[v.name]); if (!val) throw new Error(`${p.title}: kies een ${v.name.toLowerCase()}`); unit += val.extra; }
-        for (const f of p.fields) { const x = (it.fields || {})[f.id]; if (x && (typeof x === 'string' ? x.trim() : x.key)) unit += f.extra; }
+        const hasF = (id) => { const x = id && (it.fields || {})[id]; return !!(x && (typeof x === 'string' ? x.trim() : x.key)); };
+        for (const f of p.fields) if (hasF(f.id)) unit += f.extra;
+        if (p.designer) for (const sd of p.designer.sides) if (sd.extra && (hasF(sd.text_field) || hasF(sd.image_field))) unit += sd.extra;
         unit = Math.round(unit * 100) / 100;
         lines.push({ slug: p.slug, title: p.title, amount: it.qty, unit_incl: unit, incl: Math.round(unit * it.qty * 100) / 100, summary: '' });
       }
@@ -185,7 +187,9 @@
     const unit = () => {
       let u = p.price;
       for (const v of p.variants) { const x = v.values.find((y) => y.label === st.variants[v.name]); if (x) u += x.extra; }
-      for (const f of p.fields) { const val = st.fields[f.id]; if (val && (typeof val === 'string' ? val.trim() : val.key)) u += f.extra; }
+      const has = (id) => { const val = id && st.fields[id]; return !!(val && (typeof val === 'string' ? val.trim() : val.key)); };
+      for (const f of p.fields) if (has(f.id)) u += f.extra;
+      if (p.designer) for (const sd of p.designer.sides) if (sd.extra && (has(sd.text_field) || has(sd.image_field))) u += sd.extra;
       return Math.round(u * 100) / 100;
     };
     const refresh = () => {

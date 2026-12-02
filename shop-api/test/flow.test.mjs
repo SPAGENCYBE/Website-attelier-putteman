@@ -84,6 +84,14 @@ assert.equal(r.data.lines[0].unit_incl, 19.95 + 5 + 3); // achterkant + logo
 assert.match(r.data.lines[0].summary, /"Team Wieze"/);
 assert.match(r.data.lines[0].summary, /Voorkant: afbeelding 12 × 9,6 cm/);
 assert.match(r.data.lines[0].summary, /Voorkant: tekst 18,4 × 4,1 cm/);
+// rug met tekst én afbeelding: toeslag voor de achterkant maar één keer
+{
+  const twee = { ...designed, design: { sides: { back: { text: { value: 'CARLOS', font: 'Inter', color: '#ffffff', size: 0.2, x: 0.5, y: 0.2 }, image: { key: logo.key, name: 'logo.png', x: 0.5, y: 0.6, scale: 0.5 } } } } };
+  const q2 = await call('POST', '/api/quote', { items: [twee] });
+  assert.equal(q2.status, 200, JSON.stringify(q2.data));
+  assert.equal(q2.data.lines[0].unit_incl, 24.95); // 19,95 + 5 (achterkant, één keer)
+  assert.match(q2.data.lines[0].summary, /Logo of foto achterkant: bestand logo.png/);
+}
 r = await call('POST', '/api/quote', { items: [{ ...designed, design: { sides: {} } }] });
 assert.match(r.data.error, /tekst of afbeelding/);
 
