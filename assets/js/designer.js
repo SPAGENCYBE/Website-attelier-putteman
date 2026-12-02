@@ -37,12 +37,12 @@
 
   const TEMPLATES = {
     tshirt: {
-      sides: { front: [182, 118, 136, 178], back: [172, 104, 156, 230] },
-      cm: { front: [30, 39.3], back: [30, 44.2] }, // maximale drukzone in cm (breedte x hoogte)
+      sides: { front: [150, 100, 200, 328.7], back: [150, 80, 200, 344.1] }, // het hele lijf van het shirt
+      cm: { front: [42, 69], back: [42, 72.3] }, // maximale drukzone in cm (breedte x hoogte)
       // fotorealistische mockup: zone = drukzone als fractie van de foto [x, y, b, h] (zelfde verhouding als hierboven)
       photo: {
-        front: { src: '../img/mockup/tshirt-voor.webp', zone: [0.336, 0.157, 0.3406, 0.41] },
-        back: { src: '../img/mockup/tshirt-achter.webp', zone: [0.326, 0.114, 0.362, 0.484] },
+        front: { src: '../img/mockup/tshirt-voor.webp', zone: [0.2333, 0.1214, 0.5443, 0.8214] },
+        back: { src: '../img/mockup/tshirt-achter.webp', zone: [0.2362, 0.095, 0.5433, 0.8479] },
       },
       draw(side, [c]) {
         const s = seam(c);
