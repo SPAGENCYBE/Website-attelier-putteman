@@ -215,15 +215,13 @@
     const autoInk = () => (light(colors()[0]) ? '#111111' : '#ffffff');
     const field = (id) => p.fields.find((f) => f.id === id);
 
-    root.innerHTML = `<div class="dz-stage"><div class="dz-3d" hidden></div><svg class="dz-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Voorbeeld van je ontwerp"></svg>
+    root.innerHTML = `<div class="dz-stage"><svg class="dz-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Voorbeeld van je ontwerp"></svg>
         ${d.sides.length > 1 ? `<div class="dz-sides">${d.sides.map((x) => `<button type="button" data-side="${esc(x.id)}">${esc(x.label)}</button>`).join('')}</div>` : ''}
         <canvas class="dz-photo" hidden></canvas>
-        <div class="dz-view" ${TEMPLATES[d.template].photo ? '' : 'hidden'}>${TEMPLATES[d.template].photo ? '<button type="button" data-view="photo" class="on">Foto</button>' : ''}${WEBGL ? `<button type="button" data-view="3d"${TEMPLATES[d.template].photo ? '' : ' class="on"'}>3D</button>` : ''}<button type="button" data-view="2d">Vlak</button></div>
-        <div class="dz-loading" hidden>3D laden…</div>
         <div class="dz-size" aria-live="polite"></div>
         <div class="dz-hint">Sleep je tekst of afbeelding om ze te verplaatsen</div></div>
       <div class="dz-panel"></div>`;
-    const svg = root.querySelector('.dz-svg'), panel = root.querySelector('.dz-panel'), host3d = root.querySelector('.dz-3d'), photoCv = root.querySelector('.dz-photo');
+    const svg = root.querySelector('.dz-svg'), panel = root.querySelector('.dz-panel'), photoCv = root.querySelector('.dz-photo');
     const PH = TEMPLATES[d.template].photo || null;
     let view3d = null, mode = '2d', paintQueued = false;
 
@@ -494,41 +492,10 @@
     }
     function setMode(m) {
       mode = m;
-      if (m === '3d' && !view3d) { start3D(); return; }
-      if (m === 'photo') loadPhotos().then(() => queuePhoto()).catch((e) => { console.error('foto', e); setMode(WEBGL ? '3d' : '2d'); });
-      host3d.hidden = m !== '3d'; photoCv.hidden = m !== 'photo'; svg.style.display = m === '2d' ? '' : 'none';
+      if (m === 'photo') loadPhotos().then(() => queuePhoto()).catch((e) => { console.error('foto', e); setMode('2d'); });
+      photoCv.hidden = m !== 'photo'; svg.style.display = m === '2d' ? '' : 'none';
       root.querySelector('.dz-stage').classList.toggle('wide', m === 'photo' && d.template === 'mok');
-      root.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === m));
-      root.querySelector('.dz-hint').textContent = m === '3d' ? 'Sleep om te draaien · sleep je tekst of logo om het te verplaatsen' : 'Sleep je tekst of afbeelding om ze te verplaatsen';
-      if (m === '3d') queuePaint();
       if (m === 'photo') queuePhoto();
-    }
-    async function start3D() {
-      if (!WEBGL) return;
-      const load = root.querySelector('.dz-loading'); load.hidden = false;
-      try {
-        const mod = await import(new URL('designer3d.js', SCRIPT_URL).href);
-        const cols = colors(), mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-        if (d.template === 'mok') canv.front = mkCanvas(2048, Math.round(2048 * MUG.height / MUG.circ));
-        else { canv.front = mkCanvas(1024, 1024); if (d.template !== 'pet') canv[d.sides.some((x) => x.id === 'back') ? 'back' : 'plain'] = mkCanvas(1024, 1024); }
-        let mask = null;
-        if (!['mok', 'pet'].includes(d.template)) {
-          const N = 384, m = mkCanvas(N, N), g = m.getContext('2d');
-          for (const sd of Object.keys(TEMPLATES[d.template].sides)) g.drawImage(await loadImg(svgUrl(flatSvg(d.template, sd, cols))), 0, 0, N, N);
-          mask = m;
-        }
-        // sjablonen klaarzetten
-        await Promise.all(['front', 'back'].filter((x) => TEMPLATES[d.template].sides[x]).map((x) => new Promise((r) => { if (cachedImg(svgUrl(flatSvg(d.template, x, cols)), r)) r(); })));
-        if (!root.isConnected) return;
-        view3d = mod.create3D(host3d, {
-          template: d.template, sides: d.sides, mask: () => mask, mugMap: MUG, colors,
-          canvases: { front: () => canv.front, back: () => canv.back || canv.plain || canv.front },
-          onPointer,
-        });
-        root.querySelector('.dz-view').hidden = false;
-        paint(); setMode('3d');
-      } catch (e) { console.error('3D niet beschikbaar', e); }
-      load.hidden = true;
     }
     function syncSize() {
       const r = panel.querySelector('#dzSize'); if (r && cur().text) r.value = Math.round(cur().text.size * 100);
@@ -625,11 +592,10 @@
     svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
 
     root.querySelectorAll('[data-side]').forEach((b) => (b.onclick = () => { st.side = b.dataset.side; sel = 'text'; drawPanel(); drawStage(); if (view3d) view3d.showSide(st.side); }));
-    root.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => setMode(b.dataset.view)));
 
     Promise.all(FONTS.map((f) => loadFont(f.id))).then(drawStage);
     drawPanel(); drawStage();
-    if (PH) setMode('photo'); else start3D();
+    setMode(PH ? 'photo' : '2d');
     return {
       refresh() { // kleur van het artikel gewijzigd
         for (const sd of Object.values(st.design.sides)) if (sd.text && sd.text.auto) sd.text.color = autoInk();
