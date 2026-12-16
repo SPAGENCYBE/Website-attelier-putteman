@@ -23,6 +23,7 @@
   "free_shipping_from": 60,
   "pickup": true,
   "vat_exempt": true,
+  "payment_mode": "transfer",
   "order_prefix": "AP",
   "worker_name": "putteman-shop-api",
   "workers_subdomain": "spreclamebureau",

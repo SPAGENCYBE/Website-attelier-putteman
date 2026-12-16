@@ -12,7 +12,7 @@ ORDER_PREFIX = "AP"
 SITE_URL = "https://www.atelier-putteman.be"
 WORKER_URL = "https://putteman-shop-api.spreclamebureau.workers.dev"
 ALLOWED_ORIGINS = "https://www.atelier-putteman.be,https://atelier-putteman.be"
-PAYMENT_MODE = "mollie"          # "mollie", "transfer" (overschrijving) of "test" (niets betalen)
+PAYMENT_MODE = "transfer"          # "mollie", "transfer" (overschrijving) of "test" (niets betalen)
 SHIPPING_EUR = "6.95"
 FREE_SHIPPING_FROM = "60"
 PICKUP_LABEL = "Afhalen in Wieze (na afspraak)"   # leeg = geen afhaaloptie
@@ -21,13 +21,10 @@ VAT_EXEMPT = "1"
 OWNER_EMAIL = "info@atelier-putteman.be"
 MAIL_FROM = "Atelier Putteman <info@atelier-putteman.be>"
 BANK_NAME = "CS Group CommV"
-BANK_IBAN = ""
-BANK_BIC = ""
 SELLER_NAME = "Atelier Putteman"
 SELLER_LEGAL = "CS Group CommV"
 SELLER_ADDRESS = "Rooien 75, 9280 Wieze"
 SELLER_VAT = "BE 1045.487.873"
-SELLER_IBAN = ""
 SELLER_EMAIL = "info@atelier-putteman.be"
 
 # Geheimen (niet hier invullen):  npx wrangler secret put <NAAM>
@@ -35,6 +32,8 @@ SELLER_EMAIL = "info@atelier-putteman.be"
 #   SIGNING_SECRET   willekeurige lange tekst
 #   ADMIN_KEY        wachtwoord voor /admin
 #   RESEND_API_KEY   voor bevestigingsmails en inlogcodes
+#   BANK_IBAN        rekeningnummer voor overschrijvingen (als het niet in shop.config.json staat)
+#   BANK_BIC         BIC van die rekening
 
 [[kv_namespaces]]
 binding = "ORDERS"

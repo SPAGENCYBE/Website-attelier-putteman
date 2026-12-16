@@ -46,7 +46,7 @@
   <main class="page-wrap">
     <div class="container">
       <h1>Afrekenen<span class="accent">.</span></h1>
-      <p class="lead">Nog even je gegevens, dan betaal je veilig via Mollie.</p>
+      <p class="lead">Nog even je gegevens, daarna krijg je de gegevens voor je overschrijving.</p>
       <div id="empty" class="panel" hidden><p>Je winkelmand is leeg.</p><p style="margin-top:14px"><a class="btn" href="index.html#producten">Naar de webshop</a></p></div>
       <form class="co-grid" id="co" novalidate hidden>
         <div>
@@ -92,8 +92,8 @@
           <label class="check" style="margin-top:14px" id="saveWrap" hidden><input type="checkbox" id="save_details" checked> Gegevens bewaren in mijn account</label>
           <label class="check" style="margin-top:12px"><input type="checkbox" id="terms"> <span>Ik ga akkoord met de <a href="algemene-voorwaarden.html" target="_blank">algemene voorwaarden</a> en weet dat gepersonaliseerde artikelen niet geruild of teruggestuurd kunnen worden.</span></label>
           <div class="err-msg" id="err" style="margin-top:12px" aria-live="assertive"></div>
-          <button class="btn pay-btn" id="pay" type="submit">Betalen</button>
-          <div class="pay-logos"><span>Bancontact</span><span>Payconiq</span><span>Visa / Mastercard</span><span>KBC / Belfius</span></div>
+          <button class="btn pay-btn" id="pay" type="submit">Bestelling plaatsen</button>
+          <div class="pay-logos"><span>Betalen via overschrijving</span></div>
         </aside>
       </form>
     </div>
@@ -151,7 +151,7 @@
         $('#shipLabel').textContent = t.shipping_label;
         $('#ship').textContent = t.shipping_incl ? S.eur(t.shipping_incl) : 'gratis';
         $('#tot').textContent = S.eur(t.total_incl);
-        $('#pay').textContent = `Betalen · ${S.eur(t.total_incl)}`;
+        $('#pay').textContent = `Bestelling plaatsen · ${S.eur(t.total_incl)}`;
         $('#vatNote').textContent = t.vat_exempt ? 'Bijzondere vrijstellingsregeling kleine ondernemingen: er wordt geen btw aangerekend.' : `Inclusief ${S.eur(t.vat)} btw.`;
         $('#shipOpts').innerHTML = quote.shipping_options.map((o) => `<label class="radio-card"><input type="radio" name="ship" value="${o.id}" ${o.id === t.shipping_id ? 'checked' : ''}><span><b>${S.esc(o.label)}</b>${o.id === 'pickup' ? '<br><small class="muted">We laten je weten wanneer je bestelling klaarligt.</small>' : ''}</span><b>${o.incl ? S.eur(o.incl) : 'gratis'}</b></label>`).join('');
         document.querySelectorAll('input[name=ship]').forEach((r) => (r.onchange = () => { shipping = r.value; S.store.set('ap-ship', shipping); load(); }));

@@ -88,8 +88,21 @@ def replacements(c):
             v = f"<b>{v}</b>"
         if TEXTS[k] != v:
             rep[TEXTS[k]] = v
+    if c.get("payment_mode") == "transfer":
+        rep.update(TRANSFER_TEXTS)
     rep.update({k: v for k, v in c.get("replace", {}).items() if k})
     return rep
+
+
+# Teksten als de shop (voorlopig) enkel via overschrijving werkt
+TRANSFER_TEXTS = {
+    "<span>Met Bancontact, Payconiq, kredietkaart of je bankapp.</span>": "<span>Via overschrijving: je krijgt de gegevens meteen na je bestelling.</span>",
+    "<p>Veilig online via Mollie: Bancontact, Payconiq, Visa, Mastercard en de apps van KBC en Belfius.</p>": "<p>Via overschrijving. Na je bestelling zie je meteen het rekeningnummer en de gestructureerde mededeling, en je krijgt ze ook per mail. We starten zodra je betaling binnen is.</p>",
+    "dan betaal je veilig via Mollie.": "daarna krijg je de gegevens voor je overschrijving.",
+    '<button class="btn pay-btn" id="pay" type="submit">Betalen</button>': '<button class="btn pay-btn" id="pay" type="submit">Bestelling plaatsen</button>',
+    '<div class="pay-logos"><span>Bancontact</span><span>Payconiq</span><span>Visa / Mastercard</span><span>KBC / Belfius</span></div>': '<div class="pay-logos"><span>Betalen via overschrijving</span></div>',
+    "`Betalen · ${S.eur(t.total_incl)}`": "`Bestelling plaatsen · ${S.eur(t.total_incl)}`",
+}
 
 
 def apply(text, rep):
@@ -135,7 +148,7 @@ ORDER_PREFIX = {q(c.get("order_prefix", "WS"))}
 SITE_URL = {q("https://" + d)}
 WORKER_URL = {q(worker_url(c))}
 ALLOWED_ORIGINS = {q(f"https://{d},https://{bare}")}
-PAYMENT_MODE = "mollie"          # "mollie", "transfer" (overschrijving) of "test" (niets betalen)
+PAYMENT_MODE = {q(c.get("payment_mode", "mollie"))}          # "mollie", "transfer" (overschrijving) of "test" (niets betalen)
 SHIPPING_EUR = {q(c.get("shipping_eur", 6.95))}
 FREE_SHIPPING_FROM = {q(c.get("free_shipping_from", 0))}
 PICKUP_LABEL = {q(pickup)}   # leeg = geen afhaaloptie
@@ -144,20 +157,19 @@ VAT_EXEMPT = {q("1" if c.get("vat_exempt") else "0")}
 OWNER_EMAIL = {q(c["email"])}
 MAIL_FROM = {q(c.get("mail_from") or c["name"] + " <shop@" + bare + ">")}
 BANK_NAME = {q(c.get("legal_name") or c["name"])}
-BANK_IBAN = {q(c.get("bank_iban", ""))}
-BANK_BIC = {q(c.get("bank_bic", ""))}
-SELLER_NAME = {q(c["name"])}
+{"BANK_IBAN = " + q(c["bank_iban"]) + chr(10) if c.get("bank_iban") else ""}{"BANK_BIC = " + q(c["bank_bic"]) + chr(10) if c.get("bank_bic") else ""}SELLER_NAME = {q(c["name"])}
 SELLER_LEGAL = {q(c.get("legal_name", ""))}
 SELLER_ADDRESS = {q(c.get("address", ""))}
 SELLER_VAT = {q(c.get("vat", ""))}
-SELLER_IBAN = {q(c.get("bank_iban", ""))}
-SELLER_EMAIL = {q(c["email"])}
+{"SELLER_IBAN = " + q(c["bank_iban"]) + chr(10) if c.get("bank_iban") else ""}SELLER_EMAIL = {q(c["email"])}
 
 # Geheimen (niet hier invullen):  npx wrangler secret put <NAAM>
 #   MOLLIE_API_KEY   test_... of live_...  (Mollie-account van de klant)
 #   SIGNING_SECRET   willekeurige lange tekst
 #   ADMIN_KEY        wachtwoord voor /admin
 #   RESEND_API_KEY   voor bevestigingsmails en inlogcodes
+#   BANK_IBAN        rekeningnummer voor overschrijvingen (als het niet in shop.config.json staat)
+#   BANK_BIC         BIC van die rekening
 
 [[kv_namespaces]]
 binding = "ORDERS"

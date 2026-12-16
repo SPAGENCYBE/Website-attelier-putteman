@@ -65,7 +65,7 @@ td{border-bottom:1px solid #e5e7eb;padding:10px 6px;vertical-align:top}td small{
   ${order.paid_at ? `<p style="font-size:14px;margin-top:18px">Betaald op ${date(order.paid_at)}.</p>` : `<p style="font-size:14px;margin-top:18px">Nog te betalen.</p>`}
   ${ex ? '<p style="font-size:13px;margin-top:14px">Bijzondere vrijstellingsregeling kleine ondernemingen.</p>' : ''}
   ${isInvoice ? '' : '<div class="note">Dit is een <strong>bestelbevestiging</strong>, geen factuur. De factuur volgt na verwerking van je bestelling.</div>'}
-  <div class="foot">${esc(env.SELLER_NAME || 'Atelier Putteman')}${env.SELLER_LEGAL ? ' (' + esc(env.SELLER_LEGAL) + ')' : ''}${env.SELLER_VAT ? ' · BTW ' + esc(env.SELLER_VAT) : ''}${env.SELLER_IBAN ? ' · IBAN ' + esc(env.SELLER_IBAN) : ''} · ${esc((env.SITE_URL || '').replace(/^https?:\/\/(www\.)?/, ''))}</div>
+  <div class="foot">${esc(env.SELLER_NAME || 'Atelier Putteman')}${env.SELLER_LEGAL ? ' (' + esc(env.SELLER_LEGAL) + ')' : ''}${env.SELLER_VAT ? ' · BTW ' + esc(env.SELLER_VAT) : ''}${(env.SELLER_IBAN || env.BANK_IBAN) ? ' · IBAN ' + esc(env.SELLER_IBAN || env.BANK_IBAN) : ''} · ${esc((env.SITE_URL || '').replace(/^https?:\/\/(www\.)?/, ''))}</div>
 </div>
 <button class="print" onclick="window.print()">Opslaan als PDF / afdrukken</button>
 </body></html>`;
