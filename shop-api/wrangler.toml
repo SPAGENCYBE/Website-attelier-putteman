@@ -10,7 +10,6 @@ THEME_DARK = "#393a2e"
 THEME_ACCENT = "#ffa239"
 ORDER_PREFIX = "AP"
 SITE_URL = "https://www.atelier-putteman.be"
-ASSET_BASE = "https://raw.githubusercontent.com/SPAGENCYBE/Website-attelier-putteman/webshop"   # foto's in de beheerpagina (tot de site live staat)
 WORKER_URL = "https://putteman-shop-api.spreclamebureau.workers.dev"
 ALLOWED_ORIGINS = "https://www.atelier-putteman.be,https://atelier-putteman.be"
 PAYMENT_MODE = "transfer"          # "mollie", "transfer" (overschrijving) of "test" (niets betalen)
