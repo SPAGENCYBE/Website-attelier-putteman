@@ -16,6 +16,7 @@ PAYMENT_MODE = "transfer"          # "mollie", "transfer" (overschrijving) of "t
 SHIPPING_EUR = "6.95"
 FREE_SHIPPING_FROM = "60"
 PICKUP_LABEL = "Afhalen in Wieze (na afspraak)"   # leeg = geen afhaaloptie
+PICKUP2_LABEL = "Afhalen in Dendermonde, Oude Vest 120 (na afspraak)"
 PICKUP_INFO = "Laat even weten wanneer je langskomt via info@atelier-putteman.be of 0475 76 11 59."
 VAT_EXEMPT = "1"
 OWNER_EMAIL = "info@atelier-putteman.be"

@@ -152,7 +152,7 @@ PAYMENT_MODE = {q(c.get("payment_mode", "mollie"))}          # "mollie", "transf
 SHIPPING_EUR = {q(c.get("shipping_eur", 6.95))}
 FREE_SHIPPING_FROM = {q(c.get("free_shipping_from", 0))}
 PICKUP_LABEL = {q(pickup)}   # leeg = geen afhaaloptie
-PICKUP_INFO = {q("Laat even weten wanneer je langskomt via " + contact + "." if pickup else "")}
+{"PICKUP2_LABEL = " + q("Afhalen in " + c["pickup_extra"] + " (na afspraak)") + chr(10) if c.get("pickup") and c.get("pickup_extra") else ""}PICKUP_INFO = {q("Laat even weten wanneer je langskomt via " + contact + "." if pickup else "")}
 VAT_EXEMPT = {q("1" if c.get("vat_exempt") else "0")}
 OWNER_EMAIL = {q(c["email"])}
 MAIL_FROM = {q(c.get("mail_from") or c["name"] + " <shop@" + bare + ">")}

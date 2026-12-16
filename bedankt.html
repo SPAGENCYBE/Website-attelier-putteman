@@ -24,7 +24,7 @@
 </head>
 <body>
   <div class="grain"></div>
-  <div class="topbar">Ontwerp het zelf • Gratis verzending vanaf € 60 • Afhalen in Wieze</div>
+  <div class="topbar">Ontwerp het zelf • Gratis verzending vanaf € 60 • Afhalen in Wieze of Dendermonde</div>
   <header>
     <nav class="container">
       <a href="index.html" class="brand" aria-label="Atelier Putteman webshop">
@@ -94,7 +94,7 @@
       if (paid || i === 9) {
         if (paid) S.setCart([]);
         lead.textContent = paid ? `We hebben je betaling ontvangen. Bestelnummer ${o.id}. Je krijgt ook een bevestiging per mail.` : `Je betaling wordt nog verwerkt. Bestelnummer ${o.id}.`;
-        const pickup = o.totals.shipping_id === 'pickup';
+        const pickup = /^pickup/.test(o.totals.shipping_id || '');
         const order = ['paid', 'in_production', pickup ? 'ready_pickup' : 'shipped', 'completed'];
         const at = order.indexOf(o.status);
         const steps = [['Betaald', paid], ['In productie', at >= 1], [pickup ? 'Klaar om af te halen' : 'Verzonden', at >= 2]];

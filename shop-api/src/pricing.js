@@ -18,6 +18,7 @@ export function shippingOptions(env, subtotalIncl, freeShipping = false) {
   const freeFrom = num(env.FREE_SHIPPING_FROM ?? 0);
   const out = [{ id: 'ship', label: 'Verzending (bpost)', incl: freeShipping || (freeFrom > 0 && subtotalIncl >= freeFrom) ? 0 : ship }];
   if (env.PICKUP_LABEL) out.push({ id: 'pickup', label: env.PICKUP_LABEL, incl: 0 });
+  if (env.PICKUP2_LABEL) out.push({ id: 'pickup2', label: env.PICKUP2_LABEL, incl: 0 });
   return out;
 }
 

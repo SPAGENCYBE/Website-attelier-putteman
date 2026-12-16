@@ -13,7 +13,7 @@ const mkKV = (m) => ({
 const env = {
   ORDERS: mkKV(kv), INVOICES: mkKV(inv), SHOP_NAME: 'Atelier Putteman', SITE_URL: 'https://www.atelier-putteman.be', WORKER_URL: 'https://api.test',
   ALLOWED_ORIGINS: 'https://www.atelier-putteman.be', MOLLIE_API_KEY: 'live_x', SIGNING_SECRET: 's', ADMIN_KEY: 'adm',
-  SHIPPING_EUR: '6.95', FREE_SHIPPING_FROM: '60', PICKUP_LABEL: 'Afhalen in Wieze', VAT_EXEMPT: '1',
+  SHIPPING_EUR: '6.95', FREE_SHIPPING_FROM: '60', PICKUP_LABEL: 'Afhalen in Wieze', PICKUP2_LABEL: 'Afhalen in Dendermonde', VAT_EXEMPT: '1',
   SELLER_VAT: 'BE 1045.487.873', SELLER_NAME: 'Atelier Putteman', RESEND_API_KEY: 're_x', OWNER_EMAIL: 'info@atelier-putteman.be',
 };
 inv.set('invoice:counter:1045487873:2026', '7'); // SP heeft al 7 facturen gemaakt
@@ -39,9 +39,9 @@ const call = async (method, path, body, headers = {}) => {
 let r = await call('GET', '/api/products');
 assert.equal(r.status, 200);
 assert.deepEqual(r.data.products.map((p) => p.slug).slice(0, 3), ['t-shirt-eigen-tekst', 'hoodie-naam-logo', 'mok-met-foto']);
-assert.equal(r.data.products.length, 51); // 52 waarvan 1 verborgen
+assert.equal(r.data.products.length, 51);
 assert.equal(r.headers.get('Access-Control-Allow-Origin'), 'https://www.atelier-putteman.be');
-assert.deepEqual(r.data.settings.shipping.map((s) => s.id), ['ship', 'pickup']);
+assert.deepEqual(r.data.settings.shipping.map((s) => s.id), ['ship', 'pickup', 'pickup2']);
 
 // 2. foto opladen
 const fd = new FormData();
@@ -215,6 +215,11 @@ r = await call('POST', '/api/quote', { items: [shirt], discount_code: 'TIENEURO'
 assert.match(r.data.discount_error, /opgebruikt/);
 r = await call('GET', '/api/admin/discounts', null, A);
 assert.equal(r.data.discounts.find((d) => d.code === 'TIENEURO').uses, 1);
+
+r = await call('POST', '/api/quote', { items: [shirt], shipping: 'pickup2' });
+assert.equal(r.data.totals.shipping_id, 'pickup2');
+assert.equal(r.data.totals.shipping_incl, 0);
+assert.equal(r.data.shipping_options.length, 3);
 
 // 9. admin-pagina en account
 r = await call('GET', '/admin');

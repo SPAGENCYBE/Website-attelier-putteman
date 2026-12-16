@@ -336,7 +336,7 @@ page("afrekenen.html", "Afrekenen | Atelier Putteman", "Rond je bestelling bij A
         $('#tot').textContent = S.eur(t.total_incl);
         $('#pay').textContent = `Betalen · ${S.eur(t.total_incl)}`;
         $('#vatNote').textContent = t.vat_exempt ? 'Bijzondere vrijstellingsregeling kleine ondernemingen: er wordt geen btw aangerekend.' : `Inclusief ${S.eur(t.vat)} btw.`;
-        $('#shipOpts').innerHTML = quote.shipping_options.map((o) => `<label class="radio-card"><input type="radio" name="ship" value="${o.id}" ${o.id === t.shipping_id ? 'checked' : ''}><span><b>${S.esc(o.label)}</b>${o.id === 'pickup' ? '<br><small class="muted">We laten je weten wanneer je bestelling klaarligt.</small>' : ''}</span><b>${o.incl ? S.eur(o.incl) : 'gratis'}</b></label>`).join('');
+        $('#shipOpts').innerHTML = quote.shipping_options.map((o) => `<label class="radio-card"><input type="radio" name="ship" value="${o.id}" ${o.id === t.shipping_id ? 'checked' : ''}><span><b>${S.esc(o.label)}</b>${/^pickup/.test(o.id) ? '<br><small class="muted">We laten je weten wanneer je bestelling klaarligt.</small>' : ''}</span><b>${o.incl ? S.eur(o.incl) : 'gratis'}</b></label>`).join('');
         document.querySelectorAll('input[name=ship]').forEach((r) => (r.onchange = () => { shipping = r.value; S.store.set('ap-ship', shipping); load(); }));
       } catch (e) {
         $('#err').innerHTML = `${S.esc(e.message)} <a class="accent" href="index.html#winkelmand">Winkelmand aanpassen</a>`;
@@ -413,7 +413,7 @@ page("bedankt.html", "Bedankt | Atelier Putteman", "Je bestelling bij Atelier Pu
       if (paid || i === 9) {
         if (paid) S.setCart([]);
         lead.textContent = paid ? `We hebben je betaling ontvangen. Bestelnummer ${o.id}. Je krijgt ook een bevestiging per mail.` : `Je betaling wordt nog verwerkt. Bestelnummer ${o.id}.`;
-        const pickup = o.totals.shipping_id === 'pickup';
+        const pickup = /^pickup/.test(o.totals.shipping_id || '');
         const order = ['paid', 'in_production', pickup ? 'ready_pickup' : 'shipped', 'completed'];
         const at = order.indexOf(o.status);
         const steps = [['Betaald', paid], ['In productie', at >= 1], [pickup ? 'Klaar om af te halen' : 'Verzonden', at >= 2]];

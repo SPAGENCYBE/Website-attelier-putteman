@@ -393,7 +393,7 @@ async function adminOrders(env) {
       email: o.customer.email, phone: o.customer.phone,
       name: `${o.address.first_name} ${o.address.last_name}${o.address.company ? ' (' + o.address.company + ')' : ''}`,
       address: `${o.address.street} ${o.address.house_number}${o.address.addition ? ' bus ' + o.address.addition : ''}, ${o.address.postal_code} ${o.address.city}`,
-      shipping: o.totals.shipping_label, pickup: o.totals.shipping_id === 'pickup',
+      shipping: o.totals.shipping_label, pickup: /^pickup/.test(o.totals.shipping_id || ''),
       reference: o.payment && o.payment.reference ? o.payment.reference : null,
       remarks: o.remarks || '', tracking_url: o.tracking_url || null, invoice_no: o.invoice_no || null,
       lines: await Promise.all(o.lines.map(async (l) => ({

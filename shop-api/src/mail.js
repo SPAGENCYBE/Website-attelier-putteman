@@ -52,7 +52,7 @@ const addr = (a) => `${esc(a.street)} ${esc(a.house_number)}${a.addition ? ' bus
 export async function notifyPaid(env, order) {
   if (!mailEnabled(env)) return;
   const a = order.address;
-  const pickup = order.totals.shipping_id === 'pickup';
+  const pickup = /^pickup/.test(order.totals.shipping_id || '');
   await send(env, order.customer.email, `Bedankt voor je bestelling ${order.id}`,
     `<p>Hallo ${esc(a.first_name)},</p>
      <p>We hebben je betaling goed ontvangen. We gaan meteen aan de slag met je bestelling <b>${esc(order.id)}</b>.</p>

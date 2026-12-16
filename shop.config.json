@@ -22,6 +22,7 @@
   "shipping_eur": 6.95,
   "free_shipping_from": 60,
   "pickup": true,
+  "pickup_extra": "Dendermonde, Oude Vest 120",
   "vat_exempt": true,
   "payment_mode": "transfer",
   "order_prefix": "AP",
@@ -33,5 +34,10 @@
   "bank_bic": "",
   "invoices_kv_id": "84a0b1afedcf4f9b86a7f0ccdd2a2b1c",
   "texts": {},
-  "replace": {}
+  "replace": {
+    "• Afhalen in Wieze</div>": "• Afhalen in Wieze of Dendermonde</div>",
+    "<span>Afhalen in Wieze</span>": "<span>Afhalen in Wieze of Dendermonde</span>",
+    "Afhalen in Wieze is altijd gratis, na afspraak.": "Afhalen in Wieze of in onze winkel in Dendermonde (Oude Vest 120) is altijd gratis, na afspraak.",
+    "<strong>Wieze (Lebbeke)</strong>": "<strong>Wieze of Dendermonde (Oude Vest 120)</strong>"
+  }
 }
