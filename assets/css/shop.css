@@ -378,3 +378,79 @@ div.contact-action { cursor: default; }
 .dz-tpl.on{border-color:var(--orange);box-shadow:0 0 0 2px rgba(255,162,57,.25)}
 .dz-tpl:hover{border-color:rgba(255,162,57,.6)}
 .dz-tpl-free{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:2/1;border-radius:7px;border:1.5px dashed rgba(255,255,255,.3);font-size:.78rem;font-weight:700;text-align:center;line-height:1.25}
+
+/* ---------- winkel: compacte hero, categorietegels, schappen ---------- */
+.hero { min-height: 0 !important; padding: 40px 0 46px !important; }
+main .hero .hero-card { min-height: 0 !important; height: 330px; padding: 24px; }
+main .hero .hero-card * { max-height: 100%; }
+.hero h1 { font-size: clamp(42px, 5vw, 72px) !important; }
+.hero p { margin: 20px 0 26px; }
+.hero-card { min-height: 380px !important; }
+.marquee { padding: 14px 0; }
+.shop-section { padding-top: 34px; }
+.shop-head { display: flex; justify-content: space-between; align-items: end; gap: 18px; flex-wrap: wrap; margin-bottom: 22px; }
+.shop-head .h2 { margin: 0; }
+.search-wrap { position: relative; flex: 0 1 420px; display: flex; }
+.search-wrap span { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 20px; pointer-events: none; }
+.search-wrap .shop-search { width: 100%; padding: 14px 18px 14px 44px; font-size: 16px; min-width: 0; }
+
+.cat-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-bottom: 44px; }
+.cat-tile { position: relative; aspect-ratio: 16 / 10; border-radius: 22px; overflow: hidden; border: 1px solid var(--line); padding: 0; cursor: pointer; background: #2f3026; color: #fff; font: inherit; text-align: left; transition: transform .25s, border-color .25s; }
+.cat-tile img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s; }
+.cat-tile::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(25,26,20,.88) 0%, rgba(25,26,20,.15) 55%, transparent 75%); }
+.cat-tile span { position: absolute; left: 14px; right: 12px; bottom: 12px; z-index: 1; display: flex; flex-direction: column; gap: 2px; }
+.cat-tile b { font-size: 15px; line-height: 1.2; }
+.cat-tile small { font-size: 12px; opacity: .8; }
+.cat-tile:hover { transform: translateY(-4px); border-color: rgba(255,162,57,.6); }
+.cat-tile:hover img { transform: scale(1.06); }
+.cat-tile.special { border-color: var(--orange); box-shadow: 0 0 0 2px rgba(255,162,57,.25); }
+.cat-tile.special b { color: var(--orange); }
+
+.shelf { margin-bottom: 46px; }
+.shelf-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.shelf-head h3 { font-family: "Playfair Display", Georgia, serif; font-size: clamp(22px, 2.6vw, 30px); display: flex; flex-direction: column; gap: 4px; }
+.shelf-head h3 small { font-family: Inter, system-ui, sans-serif; font-size: 14px; color: var(--muted); font-weight: 500; }
+.shelf-head .link-btn { color: var(--orange); font-weight: 800; white-space: nowrap; }
+.shelf .p-card p { display: none; }
+.shelf-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.shelf.special { background: linear-gradient(135deg, rgba(255,162,57,.10), rgba(216,201,167,.05)); border: 1px solid rgba(255,162,57,.35); border-radius: 28px; padding: 22px 22px 24px; }
+.shelf.special .shelf-head { border-bottom-color: rgba(255,162,57,.25); }
+
+.browse { display: grid; grid-template-columns: 230px 1fr; gap: 30px; align-items: start; padding-bottom: 60px; }
+.cat-side { position: sticky; top: 96px; display: flex; flex-direction: column; gap: 4px; }
+.cat-side .side-title { font-size: 12px; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); font-weight: 800; margin: 0 0 8px 12px; }
+.cat-side .chip { border-radius: 12px; text-align: left; display: flex; justify-content: space-between; border-color: transparent; background: none; padding: 9px 12px; }
+.cat-side .chip:hover { background: rgba(255,250,240,.05); }
+.cat-side .chip.on { background: var(--orange); color: var(--dark); }
+.chip small { margin-left: 8px; opacity: .65; font-weight: 600; }
+.browse-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.browse-bar h3 { font-family: "Playfair Display", Georgia, serif; font-size: 26px; flex: 1; }
+.browse-bar select { background: rgba(0,0,0,.18); border: 1px solid var(--line); color: var(--white); border-radius: 999px; padding: 10px 14px; font: inherit; }
+.browse #chips { display: none; }
+.browse .product-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
+.empty .link-btn { color: var(--orange); }
+
+@media (max-width: 1080px) { .cat-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } .shelf-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } .shelf-row > :nth-child(4) { display: none; } }
+@media (max-width: 920px) {
+  .hero-card { display: none; }
+  .browse { grid-template-columns: 1fr; }
+  .cat-side { display: none; }
+  .browse #chips { display: flex; flex-wrap: nowrap; overflow-x: auto; margin: 0 -20px 16px; padding: 0 20px 4px; scrollbar-width: none; }
+  .browse #chips .chip { white-space: nowrap; }
+}
+@media (max-width: 640px) {
+  .hero { padding: 26px 0 30px !important; }
+  .hero h1 { font-size: 42px; }
+  .cat-tiles { display: flex; overflow-x: auto; gap: 10px; margin: 0 -20px 30px; padding: 0 20px 6px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .cat-tile { flex: 0 0 128px; aspect-ratio: 1 / 1; scroll-snap-align: start; border-radius: 18px; }
+  .shelf-row { display: flex; overflow-x: auto; gap: 12px; margin: 0 -20px; padding: 0 20px 6px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .shelf-row > * { flex: 0 0 66%; scroll-snap-align: start; display: flex !important; }
+  .shelf.special { margin-left: -8px; margin-right: -8px; padding: 16px 8px 18px 16px; }
+  .browse .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .browse .p-card .body { padding: 12px 12px 14px; }
+  .browse .p-card h3 { font-size: 15px; }
+  .browse .p-card p { display: none; }
+  .search-wrap { flex-basis: 100%; }
+}
+#producten, #browse { scroll-margin-top: 90px; }
+@media (max-width: 640px) { .hero-actions .btn + .btn, .hero-actions a + a { display: none; } }
