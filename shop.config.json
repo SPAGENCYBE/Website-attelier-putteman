@@ -27,7 +27,7 @@
   "worker_name": "putteman-shop-api",
   "workers_subdomain": "spreclamebureau",
   "orders_kv_id": "VUL_IN_NA_AANMAKEN",
-  "mail_from": "Atelier Putteman <shop@spreclamebureau.be>",
+  "mail_from": "Atelier Putteman <info@atelier-putteman.be>",
   "bank_iban": "",
   "bank_bic": "",
   "invoices_kv_id": "84a0b1afedcf4f9b86a7f0ccdd2a2b1c",

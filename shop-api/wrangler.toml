@@ -19,7 +19,7 @@ PICKUP_LABEL = "Afhalen in Wieze (na afspraak)"   # leeg = geen afhaaloptie
 PICKUP_INFO = "Laat even weten wanneer je langskomt via info@atelier-putteman.be of 0475 76 11 59."
 VAT_EXEMPT = "1"
 OWNER_EMAIL = "info@atelier-putteman.be"
-MAIL_FROM = "Atelier Putteman <shop@spreclamebureau.be>"
+MAIL_FROM = "Atelier Putteman <info@atelier-putteman.be>"
 BANK_NAME = "CS Group CommV"
 BANK_IBAN = ""
 BANK_BIC = ""
