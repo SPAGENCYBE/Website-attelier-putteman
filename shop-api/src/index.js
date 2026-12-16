@@ -20,7 +20,7 @@ import { getCatalog, saveCatalog, publicCatalog, priceLine } from './catalog.js'
 import { orderTotals, shippingOptions, round2, vatRate, isExempt } from './pricing.js';
 import { getDiscounts, saveDiscounts, resolveDiscount, countUse } from './discounts.js';
 import * as mollie from './mollie.js';
-import { notifyPaid, notifyStatus, notifyNewTransfer } from './mail.js';
+import { notifyPaid, notifyStatus, notifyNewTransfer, notifyNewPickup } from './mail.js';
 import { adminPage } from './admin.js';
 import * as accounts from './accounts.js';
 import { invoiceHtml } from './invoice.js';
@@ -243,6 +243,16 @@ async function handleCheckout(req, env) {
   const thanksUrl = `${thanksBase(env, body.return_url)}?order=${id}&t=${order.token}`;
   const mode = paymentMode(env);
 
+  // betalen bij afhaling (cash of Payconiq): enkel bij een afhaaloptie
+  if (body.pay_method === 'at_pickup' && /^pickup/.test(order.totals.shipping_id || '') && env.PAY_AT_PICKUP !== '0') {
+    order.status = 'awaiting_pickup_payment';
+    order.payment = { method: 'at_pickup' };
+    order.history[0].status = order.status;
+    await saveOrder(env, order);
+    await registerOrder(env, order, d, auth);
+    await notifyNewPickup(env, order).catch(() => {});
+    return json({ order_id: id, checkout_url: thanksUrl });
+  }
   if (mode === 'transfer') {
     order.status = 'awaiting_transfer';
     order.payment = { method: 'transfer', iban: env.BANK_IBAN || '', bic: env.BANK_BIC || '', name: env.BANK_NAME || 'CS Group CommV', reference: structuredReference() };
@@ -315,7 +325,7 @@ async function handleMollieWebhook(req, env) {
 }
 
 const STATUS_NL = {
-  awaiting_payment: 'Wacht op betaling', awaiting_transfer: 'Wacht op overschrijving', paid: 'Betaald',
+  awaiting_payment: 'Wacht op betaling', awaiting_transfer: 'Wacht op overschrijving', awaiting_pickup_payment: 'Betalen bij afhaling', paid: 'Betaald',
   in_production: 'In productie', ready_pickup: 'Klaar om af te halen', shipped: 'Verzonden', completed: 'Afgerond',
   amount_mismatch: 'In behandeling', payment_canceled: 'Betaling geannuleerd', payment_expired: 'Betaling verlopen',
   payment_failed: 'Betaling mislukt', cancelled: 'Geannuleerd',
@@ -329,6 +339,7 @@ async function handleOrderStatus(env, id, url) {
   return json({
     id: order.id, status: order.status, status_label: STATUS_NL[order.status] || order.status,
     payment: order.status === 'awaiting_transfer' ? { ...order.payment, amount: order.totals.total_incl } : undefined,
+    pay_at_pickup: !!(order.payment && order.payment.method === 'at_pickup' && !order.paid_at),
     tracking_url: order.tracking_url || null, totals: order.totals, lines: publicLines(order),
   });
 }
@@ -342,6 +353,7 @@ async function accountOrder(o) {
       reorder: { slug: l.slug, qty: l.amount, design: l.design || null, proof: l.proof ? { key: l.proof.key, preview: l.proof.url } : null, variants: Object.fromEntries((l.variants || []).map((v) => [v.name, v.value])),
         fields: Object.fromEntries((l.personalization || []).map((x) => [x.id, x.type === 'image' ? { key: x.key, name: x.name } : x.value])) } })),
     payment: o.status === 'awaiting_transfer' ? { ...o.payment, amount: o.totals.total_incl } : null,
+    pay_at_pickup: !!(o.payment && o.payment.method === 'at_pickup' && !o.paid_at),
   };
 }
 
@@ -393,6 +405,7 @@ async function adminOrders(env) {
       email: o.customer.email, phone: o.customer.phone,
       name: `${o.address.first_name} ${o.address.last_name}${o.address.company ? ' (' + o.address.company + ')' : ''}`,
       address: `${o.address.street} ${o.address.house_number}${o.address.addition ? ' bus ' + o.address.addition : ''}, ${o.address.postal_code} ${o.address.city}`,
+      pay_at_pickup: !!(o.payment && o.payment.method === 'at_pickup'), paid: !!o.paid_at,
       shipping: o.totals.shipping_label, pickup: /^pickup/.test(o.totals.shipping_id || ''),
       reference: o.payment && o.payment.reference ? o.payment.reference : null,
       remarks: o.remarks || '', tracking_url: o.tracking_url || null, invoice_no: o.invoice_no || null,
@@ -413,13 +426,21 @@ async function adminSetStatus(req, env) {
   const b = await req.json().catch(() => ({}));
   const order = await getOrder(env, b.order);
   if (!order) return json({ error: 'Bestelling niet gevonden' }, 404);
+  const atPickup = !!(order.payment && order.payment.method === 'at_pickup');
   if (b.status === 'paid') {
     if (order.paid_at) return json({ error: 'Al betaald' }, 400);
-    await markPaid(env, order, 'paid (overschrijving bevestigd)');
+    await markPaid(env, order, atPickup ? 'paid (bij afhaling)' : 'paid (overschrijving bevestigd)');
     return json({ ok: true, status: order.status });
   }
   if (!ADMIN_STATUSES.includes(b.status)) return json({ error: 'Onbekende status' }, 400);
-  if (!order.paid_at && b.status !== 'cancelled') return json({ error: 'Deze bestelling is nog niet betaald' }, 400);
+  // afgehaald + betaald (cash/Payconiq) in één klik
+  if (atPickup && !order.paid_at && b.status === 'completed') {
+    const keep = order.status;
+    await markPaid(env, order, 'paid (bij afhaling)');
+    if (keep === 'ready_pickup' || keep === 'in_production') { order.status = 'completed'; order.history.push({ at: new Date().toISOString(), status: 'completed' }); await saveOrder(env, order); }
+    return json({ ok: true, status: order.status });
+  }
+  if (!order.paid_at && b.status !== 'cancelled' && !(atPickup && ['in_production', 'ready_pickup'].includes(b.status))) return json({ error: 'Deze bestelling is nog niet betaald' }, 400);
   order.status = b.status;
   if (typeof b.tracking_url === 'string' && /^https:\/\//.test(b.tracking_url)) order.tracking_url = b.tracking_url.slice(0, 400);
   order.history.push({ at: new Date().toISOString(), status: b.status });

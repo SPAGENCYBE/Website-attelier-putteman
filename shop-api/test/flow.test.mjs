@@ -221,6 +221,26 @@ assert.equal(r.data.totals.shipping_id, 'pickup2');
 assert.equal(r.data.totals.shipping_incl, 0);
 assert.equal(r.data.shipping_options.length, 3);
 
+// 8c. betalen bij afhaling
+r = await call('POST', '/api/checkout', { items: [{ slug: 'mok-skyline-wieze', qty: 1 }], customer, address, accept_terms: true, shipping: 'ship', pay_method: 'at_pickup' });
+assert.equal(r.status, 200, JSON.stringify(r.data));
+assert.notEqual(JSON.parse(kv.get(`order:${r.data.order_id}`) || '{}').status, 'awaiting_pickup_payment'); // niet bij verzending
+r = await call('POST', '/api/checkout', { items: [{ slug: 'mok-skyline-wieze', qty: 1 }], customer, address, accept_terms: true, shipping: 'pickup2', pay_method: 'at_pickup' });
+assert.equal(r.status, 200, JSON.stringify(r.data));
+const po = JSON.parse(kv.get(`order:${r.data.order_id}`));
+assert.equal(po.status, 'awaiting_pickup_payment');
+assert.match(mails.at(-2).subject + mails.at(-1).subject, /betalen bij afhaling/);
+r = await call('GET', `/api/order/${po.id}?t=${po.token}`);
+assert.equal(r.data.pay_at_pickup, true);
+r = await call('POST', '/api/admin/status', { order: po.id, status: 'in_production' }, A);
+assert.equal(r.status, 200, JSON.stringify(r.data));
+r = await call('POST', '/api/admin/status', { order: po.id, status: 'ready_pickup' }, A);
+assert.equal(r.status, 200);
+r = await call('POST', '/api/admin/status', { order: po.id, status: 'completed' }, A);
+assert.equal(r.data.status, 'completed');
+const po2 = JSON.parse(kv.get(`order:${po.id}`));
+assert.ok(po2.paid_at && po2.invoice_no);
+
 // 9. admin-pagina en account
 r = await call('GET', '/admin');
 assert.match(r.text, /Beheer \| Atelier Putteman/);

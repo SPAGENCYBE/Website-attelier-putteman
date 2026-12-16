@@ -268,6 +268,10 @@ page("afrekenen.html", "Afrekenen | Atelier Putteman", "Rond je bestelling bij A
           <div class="panel">
             <h3>Levering</h3>
             <div id="shipOpts"></div>
+            <div id="payOpts" hidden style="margin-top:14px"><h3 style="margin-bottom:8px">Betalen</h3>
+              <label class="radio-card"><input type="radio" name="paym" value="online" checked><span><b>Nu betalen</b><br><small class="muted">PAYNOW_HINT</small></span></label>
+              <label class="radio-card"><input type="radio" name="paym" value="at_pickup"><span><b>Bij afhaling betalen</b><br><small class="muted">Cash of met Payconiq wanneer je je bestelling komt halen.</small></span></label>
+            </div>
             <div class="form" style="margin-top:6px"><div class="c6"><label for="remarks">Opmerking bij je bestelling (optioneel)</label><textarea id="remarks" rows="3" maxlength="1000" placeholder="Bijvoorbeeld: graag levering na 17 u, of een detail over je ontwerp."></textarea></div></div>
           </div>
         </div>
@@ -313,7 +317,7 @@ page("afrekenen.html", "Afrekenen | Atelier Putteman", "Rond je bestelling bij A
         if (ad && !$('#street').value) for (const k of ['street','house_number','addition','postal_code','city','country']) if (ad[k]) $('#' + k).value = ad[k];
       } catch { /* niet ingelogd */ }
     }
-    let quote = null, code = S.store.get('ap-code', '');
+    let quote = null, code = S.store.get('ap-code', ''), payMethod = 'online';
     $('#dcode').value = code;
     const applyCode = () => { code = $('#dcode').value.trim().toUpperCase(); S.store.set('ap-code', code); load(); };
     $('#dapply').onclick = applyCode;
@@ -338,6 +342,13 @@ page("afrekenen.html", "Afrekenen | Atelier Putteman", "Rond je bestelling bij A
         $('#vatNote').textContent = t.vat_exempt ? 'Bijzondere vrijstellingsregeling kleine ondernemingen: er wordt geen btw aangerekend.' : `Inclusief ${S.eur(t.vat)} btw.`;
         $('#shipOpts').innerHTML = quote.shipping_options.map((o) => `<label class="radio-card"><input type="radio" name="ship" value="${o.id}" ${o.id === t.shipping_id ? 'checked' : ''}><span><b>${S.esc(o.label)}</b>${/^pickup/.test(o.id) ? '<br><small class="muted">We laten je weten wanneer je bestelling klaarligt.</small>' : ''}</span><b>${o.incl ? S.eur(o.incl) : 'gratis'}</b></label>`).join('');
         document.querySelectorAll('input[name=ship]').forEach((r) => (r.onchange = () => { shipping = r.value; S.store.set('ap-ship', shipping); load(); }));
+        const pk = /^pickup/.test(t.shipping_id || '');
+        $('#payOpts').hidden = !pk;
+        if (!pk) payMethod = 'online';
+        document.querySelectorAll('input[name=paym]').forEach((r) => { r.checked = r.value === payMethod; r.onchange = () => { payMethod = r.value; load(); }; });
+        if (payMethod === 'at_pickup') $('#pay').textContent = `Bestelling plaatsen · ${S.eur(t.total_incl)}`;
+        const pl = document.querySelector('.pay-logos');
+        if (pl) { if (!pl.dataset.orig) pl.dataset.orig = pl.innerHTML; pl.innerHTML = payMethod === 'at_pickup' ? '<span>Betalen bij afhaling: cash of Payconiq</span>' : pl.dataset.orig; }
       } catch (e) {
         $('#err').innerHTML = `${S.esc(e.message)} <a class="accent" href="index.html#winkelmand">Winkelmand aanpassen</a>`;
         $('#pay').disabled = true;
@@ -357,7 +368,7 @@ page("afrekenen.html", "Afrekenen | Atelier Putteman", "Rond je bestelling bij A
       $('#pay').disabled = true; $('#pay').textContent = 'Even geduld…'; $('#err').textContent = '';
       try {
         const r = await S.api('/api/checkout', { json: {
-          items: items.map(S.toItem), shipping, discount_code: quote && quote.totals.discount_code ? code : '', accept_terms: true, remarks: v.remarks, save_details: $('#save_details').checked,
+          items: items.map(S.toItem), shipping, discount_code: quote && quote.totals.discount_code ? code : '', pay_method: payMethod, accept_terms: true, remarks: v.remarks, save_details: $('#save_details').checked,
           customer: { email: v.email, phone: v.phone, vat_number: v.vat_number },
           address: { company: v.company, first_name: v.first_name, last_name: v.last_name, street: v.street, house_number: v.house_number, addition: v.addition, postal_code: v.postal_code, city: v.city, country: v.country },
           return_url: location.origin + location.pathname.replace(/afrekenen\.html$/, 'bedankt.html'),
@@ -393,6 +404,12 @@ page("bedankt.html", "Bedankt | Atelier Putteman", "Je bestelling bij Atelier Pu
       let o;
       try { o = await S.api(`/api/order/${encodeURIComponent(id)}?t=${encodeURIComponent(t)}`); }
       catch { lead.textContent = 'We konden je bestelling niet ophalen. Je krijgt een bevestiging per mail.'; return; }
+      if (o.pay_at_pickup) {
+        S.setCart([]);
+        lead.textContent = `Bestelnummer ${o.id}. Je betaalt ${S.eur(o.totals.total_incl)} bij het afhalen, cash of met Payconiq. We laten je weten wanneer alles klaarligt.`;
+        body.innerHTML = lines(o);
+        return;
+      }
       if (o.status === 'awaiting_transfer' && o.payment) {
         S.setCart([]);
         const p = o.payment;
@@ -556,10 +573,10 @@ page("algemene-voorwaarden.html", "Algemene voorwaarden | Atelier Putteman", "Al
       <p>Deze voorwaarden gelden voor alle bestellingen via de webshop op atelier-putteman.be en voor bestellingen op aanvraag (bijvoorbeeld grote aantallen). Door een bestelling te plaatsen of een prijsofferte goed te keuren, aanvaard je deze voorwaarden.</p>
 
       <h2>2. Bestellen in de webshop</h2>
-      <p>Je bestelling is definitief zodra de betaling ontvangen is. Je krijgt dan een bevestiging per e-mail. Je controleert zelf of de teksten, namen, spelling en opgeladen bestanden die je ingeeft juist zijn: we personaliseren je artikel zoals je het bestelde. Zien we een duidelijke fout of is een bestand niet geschikt (bijvoorbeeld te onscherp), dan nemen we contact met je op voor we starten.</p>
+      <p>Je bestelling is definitief zodra de betaling ontvangen is, of bij betalen bij afhaling zodra je ze plaatst. Je krijgt dan een bevestiging per e-mail. Je controleert zelf of de teksten, namen, spelling en opgeladen bestanden die je ingeeft juist zijn: we personaliseren je artikel zoals je het bestelde. Zien we een duidelijke fout of is een bestand niet geschikt (bijvoorbeeld te onscherp), dan nemen we contact met je op voor we starten.</p>
 
       <h2>3. Prijzen en betaling</h2>
-      <p>Alle prijzen zijn in euro. Atelier Putteman valt onder de bijzondere vrijstellingsregeling voor kleine ondernemingen: er wordt geen btw aangerekend. Verzendkosten worden vóór de betaling duidelijk getoond. Je betaalt online via Mollie (onder meer Bancontact, Payconiq, kredietkaart en bankapps) of, indien aangeboden, via overschrijving. Bij overschrijving starten we pas na ontvangst van de betaling.</p>
+      <p>Alle prijzen zijn in euro. Atelier Putteman valt onder de bijzondere vrijstellingsregeling voor kleine ondernemingen: er wordt geen btw aangerekend. Verzendkosten worden vóór de betaling duidelijk getoond. Je betaalt online via Mollie (onder meer Bancontact, Payconiq, kredietkaart en bankapps) of, indien aangeboden, via overschrijving. Bij overschrijving starten we pas na ontvangst van de betaling. Kies je voor afhalen, dan kan je ook bij het afhalen betalen, cash of met Payconiq. De bestelling is dan definitief bij het plaatsen ervan; wie een gepersonaliseerd artikel niet afhaalt of betaalt, blijft het verschuldigde bedrag verschuldigd.</p>
 
       <h2>4. Levering en afhalen</h2>
       <p>De vermelde levertermijnen zijn indicatief en gaan in na ontvangst van de betaling. We verzenden met bpost naar het adres dat je opgeeft. Kies je voor afhalen, dan laten we je weten wanneer je bestelling klaarligt en spreken we een moment af. Vertraging door overmacht, leveranciers of transport geeft geen recht op schadevergoeding, maar we houden je altijd op de hoogte. Overschrijden we de termijn met meer dan 30 dagen, dan mag je de bestelling kosteloos annuleren.</p>

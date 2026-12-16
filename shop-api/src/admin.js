@@ -20,7 +20,7 @@ main{max-width:1100px;margin:0 auto;padding:22px}.muted{color:var(--m)}
 .row{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
 .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;background:#555}
 .b-paid{background:#a35b00}.b-in_production{background:#6b5a12}.b-ready_pickup,.b-shipped{background:#1f6b3a}.b-completed{background:#3d4a3a}
-.b-awaiting_payment,.b-payment_canceled,.b-payment_expired,.b-payment_failed,.b-cancelled{background:#4a4a44}.b-awaiting_transfer{background:#7a4a00}.b-amount_mismatch{background:#7f1d1d}
+.b-awaiting_payment,.b-payment_canceled,.b-payment_expired,.b-payment_failed,.b-cancelled{background:#4a4a44}.b-awaiting_transfer,.b-awaiting_pickup_payment{background:#7a4a00}.b-amount_mismatch{background:#7f1d1d}
 button,.btn{background:var(--o);color:var(--d);border:0;border-radius:10px;padding:9px 14px;font-weight:800;cursor:pointer;font-size:14px;text-decoration:none;display:inline-block}
 button.sec{background:transparent;color:var(--w);border:1px solid var(--l)}button.del{background:#7f1d1d;color:#fff}
 ul.lines{margin:10px 0;padding-left:18px}ul.lines li{margin:6px 0}.pers{color:var(--b);font-size:14px}
@@ -61,23 +61,23 @@ document.querySelectorAll('.tab[data-t]').forEach(b=>b.onclick=()=>{document.que
 
 /* ---------- bestellingen ---------- */
 const FLT=[['todo','Te doen'],['all','Alles'],['open','Niet betaald']];let flt='todo',ORDERS=[];
-const NEXT={paid:[['in_production','In productie']],in_production:[['ready_pickup','Klaar om af te halen'],['shipped','Verzonden']],ready_pickup:[['completed','Afgehaald']],shipped:[['completed','Afgerond']]};
+const NEXT={awaiting_pickup_payment:[['in_production','In productie']],paid:[['in_production','In productie']],in_production:[['ready_pickup','Klaar om af te halen'],['shipped','Verzonden']],ready_pickup:[['completed','Afgehaald']],shipped:[['completed','Afgerond']]};
 function renderOrders(){
   $('#ofilter').innerHTML=FLT.map(([k,l])=>'<button class="tab '+(k===flt?'on':'')+'" data-f="'+k+'">'+l+'</button>').join('');
-  const todo=o=>['paid','in_production','ready_pickup','awaiting_transfer','amount_mismatch'].includes(o.status);
+  const todo=o=>['paid','in_production','ready_pickup','awaiting_transfer','awaiting_pickup_payment','amount_mismatch'].includes(o.status);
   const list=ORDERS.filter(o=>flt==='all'||(flt==='todo'?todo(o):o.status.startsWith('awaiting')||o.status.startsWith('payment_')));
   $('#oinfo').textContent=list.length+' bestelling(en)';
   $('#olist').innerHTML=list.map(o=>{
     const nx=(NEXT[o.status]||[]).filter(([s])=>!(s==='ready_pickup'&&!o.pickup)&&!(s==='shipped'&&o.pickup));
     return '<div class="card"><div class="row"><strong>'+esc(o.id)+' · '+eur(o.total_incl)+'</strong><span class="badge b-'+esc(o.status)+'">'+esc(o.status_label)+'</span></div>'
     +'<div class="muted">'+new Date(o.created_at).toLocaleString('nl-BE')+' · '+esc(o.name)+' · <a style="color:inherit" href="mailto:'+esc(o.email)+'">'+esc(o.email)+'</a>'+(o.phone?' · '+esc(o.phone):'')+'</div>'
-    +'<div class="muted">'+(o.pickup?'<b style="color:var(--o)">'+esc(String(o.shipping||'Afhalen').toUpperCase())+'</b>':'Verzenden: '+esc(o.address))+(o.reference?' · mededeling <b>'+esc(o.reference)+'</b>':'')+'</div>'
+    +'<div class="muted">'+(o.pickup?'<b style="color:var(--o)">'+esc(String(o.shipping||'Afhalen').toUpperCase())+'</b>':'Verzenden: '+esc(o.address))+(o.reference?' · mededeling <b>'+esc(o.reference)+'</b>':'')+(o.pay_at_pickup?(o.paid?' · <b>betaald bij afhaling</b>':' · <b style="color:var(--o)">BETAALT CASH / PAYCONIQ BIJ AFHALING</b>'):'')+'</div>'
     +'<ul class="lines">'+o.lines.map(l=>'<li>'+(l.proof?'<a href="'+esc(l.proof)+'" target="_blank"><img class="proof" src="'+esc(l.proof)+'" alt="Ontwerp"></a>':'')+'<b>'+l.amount+' × '+esc(l.title)+'</b> '+(l.variants||[]).map(v=>esc(v.name)+': '+esc(v.value)).join(' · ')
       +'<div class="pers">'+(l.personalization||[]).map(x=>x.type==='image'?'<a href="'+esc(x.url)+'" target="_blank" style="color:inherit">'+(/\\.(jpg|png)$/.test(x.key)?'<img src="'+esc(x.url)+'">':'')+esc(x.label)+': '+esc(x.name)+' ⤓</a>':esc(x.label)+': <b>“'+esc(x.value)+'”</b>').join('<br>')+(l.design?'<div class="muted" style="font-size:13px">'+Object.entries(l.design.sides).map(([k,d])=>esc(({front:'Voorkant',back:'Achterkant'})[k]||k)+': '+(d.text?'tekst in '+esc(d.text.font)+' <span style="display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:middle;background:'+esc(d.text.color)+'"></span> '+esc(d.text.color)+(d.text.cm?' · <b>'+esc(d.text.cm.join(' × ').replace(/\\./g,','))+' cm</b>':''):'')+(d.image?(d.text?' + ':'')+'afbeelding'+(d.image.cm?' <b>'+esc(d.image.cm.join(' × ').replace(/\\./g,','))+' cm</b>':''):'')).join(' · ')+'</div>':'')+'</div><div style="clear:both"></div></li>').join('')+'</ul>'
     +(o.remarks?'<p class="pers">Opmerking: '+esc(o.remarks)+'</p>':'')
     +'<div class="row"><span>'+(o.invoice_no?'<a class="btn sec" style="background:transparent;color:var(--w);border:1px solid var(--l)" target="_blank" href="/api/order/'+esc(o.id)+'/invoice?t='+esc(o.token)+'">Factuur '+esc(o.invoice_no)+'</a>':'<a class="muted" target="_blank" href="/api/order/'+esc(o.id)+'/invoice?t='+esc(o.token)+'">Bestelbevestiging</a>')+'</span><span>'
     +(o.status==='awaiting_transfer'?'<button data-id="'+esc(o.id)+'" data-s="paid">Betaling ontvangen</button> ':'')
-    +nx.map(([s,l])=>'<button data-id="'+esc(o.id)+'" data-s="'+s+'">'+l+'</button> ').join('')+'</span></div></div>';}).join('');
+    +nx.map(([s,l])=>'<button data-id="'+esc(o.id)+'" data-s="'+s+'">'+(s==='completed'&&o.pay_at_pickup&&!o.paid?'Afgehaald + betaald':l)+'</button> ').join('')+'</span></div></div>';}).join('');
 }
 async function loadOrders(){try{ORDERS=(await api('/api/admin/orders')).orders;renderOrders();}catch(e){$('#oinfo').textContent=e.message;}}
 document.addEventListener('click',async e=>{

@@ -74,6 +74,12 @@
       let o;
       try { o = await S.api(`/api/order/${encodeURIComponent(id)}?t=${encodeURIComponent(t)}`); }
       catch { lead.textContent = 'We konden je bestelling niet ophalen. Je krijgt een bevestiging per mail.'; return; }
+      if (o.pay_at_pickup) {
+        S.setCart([]);
+        lead.textContent = `Bestelnummer ${o.id}. Je betaalt ${S.eur(o.totals.total_incl)} bij het afhalen, cash of met Payconiq. We laten je weten wanneer alles klaarligt.`;
+        body.innerHTML = lines(o);
+        return;
+      }
       if (o.status === 'awaiting_transfer' && o.payment) {
         S.setCart([]);
         const p = o.payment;

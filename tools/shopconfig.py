@@ -88,6 +88,7 @@ def replacements(c):
             v = f"<b>{v}</b>"
         if TEXTS[k] != v:
             rep[TEXTS[k]] = v
+    rep["PAYNOW_HINT"] = "Via overschrijving: je krijgt de gegevens meteen na je bestelling." if c.get("payment_mode") == "transfer" else "Online met Bancontact, Payconiq of kaart."
     if c.get("payment_mode") == "transfer":
         rep.update(TRANSFER_TEXTS)
     rep.update({k: v for k, v in c.get("replace", {}).items() if k})

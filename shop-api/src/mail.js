@@ -84,6 +84,18 @@ export async function notifyStatus(env, order) {
     `<p>Hallo ${esc(order.address.first_name)},</p><p>${body}</p><p>Hartelijke groet,<br>${esc(shop(env))}</p>`);
 }
 
+export async function notifyNewPickup(env, order) {
+  if (!mailEnabled(env)) return;
+  const amount = eur(order.totals.total_incl);
+  await send(env, order.customer.email, `Je bestelling ${order.id} is ontvangen`,
+    `<p>Hallo ${esc(order.address.first_name)},</p><p>Bedankt voor je bestelling <b>${esc(order.id)}</b>. Je koos voor <b>${esc(order.totals.shipping_label)}</b> en betaalt <b>${amount}</b> bij het afhalen, cash of met Payconiq.</p>
+     ${table(order, false)}<p>We laten je weten wanneer alles klaarligt, zodat we een moment kunnen afspreken.</p><p>${esc(shop(env))}</p>`);
+  if (env.OWNER_EMAIL) {
+    await send(env, env.OWNER_EMAIL, `Nieuwe bestelling ${order.id} — betalen bij afhaling (${amount})`,
+      `<p>${esc(order.address.first_name)} ${esc(order.address.last_name)} — ${esc(order.customer.email)}${order.customer.phone ? ' — ' + esc(order.customer.phone) : ''}<br>${esc(order.totals.shipping_label)} · betaalt cash of Payconiq bij afhaling</p>${table(order, true)}`);
+  }
+}
+
 export async function notifyNewTransfer(env, order) {
   if (!mailEnabled(env)) return;
   const p = order.payment;
