@@ -381,8 +381,12 @@ div.contact-action { cursor: default; }
 
 /* ---------- winkel: compacte hero, categorietegels, schappen ---------- */
 .hero { min-height: 0 !important; padding: 40px 0 46px !important; }
-main .hero .hero-card { min-height: 0 !important; height: 330px; padding: 24px; }
-main .hero .hero-card * { max-height: 100%; }
+main .hero .hero-card { min-height: 0 !important; height: auto; padding: 22px; }
+main .hero .mockup { min-height: 0; height: auto; padding: 24px 28px; gap: 10px; }
+main .hero .mockup-title img { max-width: 250px; margin-bottom: 10px; }
+main .hero .mockup-title b { font-size: 30px; }
+main .hero .mockup-title small { font-size: 12px; }
+main .hero .mockup-bottom { font-size: 15px; }
 .hero h1 { font-size: clamp(42px, 5vw, 72px) !important; }
 .hero p { margin: 20px 0 26px; }
 .hero-card { min-height: 380px !important; }
