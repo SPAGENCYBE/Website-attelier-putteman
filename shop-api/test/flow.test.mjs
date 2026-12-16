@@ -72,13 +72,13 @@ r = await call('POST', '/api/quote', { items: [shirt, { slug: 'mok-met-foto', qt
   assert.doesNotMatch(bad.data.lines[0].summary, /ontwerp/);
 }
 assert.equal(r.status, 200, JSON.stringify(r.data));
-// shirt: 19.95 + 2 (XXL) + 3 (logo) = 24.95 x2 = 49.90 ; mok 14.95 -> 64.85 >= 60 -> gratis verzending
+// shirt: 19.95 + 2 (XXL) + 3 (logo) = 24.95 x2 = 49.90 ; mok 12 -> 61.90 >= 60 -> gratis verzending
 assert.equal(r.data.lines[0].unit_incl, 24.95);
-assert.equal(r.data.totals.total_incl, 64.85);
+assert.equal(r.data.totals.total_incl, 61.9);
 assert.equal(r.data.totals.shipping_incl, 0);
 assert.equal(r.data.totals.vat, 0);
 r = await call('POST', '/api/quote', { items: [{ slug: 'mok-met-foto', qty: 1, fields: { photo: logo, text: 'Loïc' } }] });
-assert.equal(r.data.totals.total_incl, 21.9); // 14.95 + 6.95
+assert.equal(r.data.totals.total_incl, 18.95); // 12 + 6.95
 
 // 3b. live ontwerp: velden volgen uit het ontwerp, browser kan prijs niet ontlopen
 const pf = new FormData(); pf.append('file', new File([new Uint8Array([137, 80, 78, 71])], 'ontwerp.png', { type: 'image/png' }));
