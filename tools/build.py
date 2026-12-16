@@ -14,6 +14,12 @@ REP = shopconfig.replacements(CFG)
 ROOT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else shopconfig.ROOT
 API = sys.argv[2] if len(sys.argv) > 2 else shopconfig.worker_url(CFG)
 _write = pathlib.Path.write_text
+import hashlib as _hl
+_h = _hl.sha1()
+for _f in sorted(list((shopconfig.ROOT / "assets/css").glob("*.css")) + list((shopconfig.ROOT / "assets/js").glob("*.js")) + [shopconfig.ROOT / "shop.config.json"]):
+    _h.update(_f.read_bytes())
+ASSET_V = _h.hexdigest()[:8]
+
 def _write_cfg(self, text, *a, **k):
     if self.suffix == ".html":
         text = shopconfig.apply(text, REP)
@@ -43,10 +49,10 @@ def head(title, desc, robots="index, follow", canonical=None):
   <meta property="og:title" content="{title}">
   <meta property="og:description" content="{desc}">
   <meta property="og:image" content="https://www.atelier-putteman.be/assets/img/shop/tshirt-mockup.jpg">
-  <link rel="stylesheet" href="assets/css/fonts.css">
-  <link rel="stylesheet" href="assets/css/style.css">
-  <link rel="stylesheet" href="assets/css/shop.css">
-  <link rel="stylesheet" href="assets/css/theme.css">
+  <link rel="stylesheet" href="assets/css/fonts.css?v={ASSET_V}">
+  <link rel="stylesheet" href="assets/css/style.css?v={ASSET_V}">
+  <link rel="stylesheet" href="assets/css/shop.css?v={ASSET_V}">
+  <link rel="stylesheet" href="assets/css/theme.css?v={ASSET_V}">
 </head>
 <body>
   <div class="grain"></div>
@@ -86,7 +92,7 @@ FOOTER = '''  <footer>
 
 def page(name, title, desc, active, body, script="", robots="index, follow"):
     html = head(title, desc, robots, name if robots.startswith("index") else None) + header(active) + body + FOOTER
-    html += '  <script src="assets/js/demo-catalog.js"></script>\n  <script src="assets/js/designer.js"></script>\n  <script src="assets/js/shop.js"></script>\n'
+    html += f'  <script src="assets/js/demo-catalog.js?v={ASSET_V}"></script>\n  <script src="assets/js/designer.js?v={ASSET_V}"></script>\n  <script src="assets/js/shop.js?v={ASSET_V}"></script>\n'
     if script:
         html += f"  <script>\n{script}\n  </script>\n"
     html += "</body>\n</html>\n"
