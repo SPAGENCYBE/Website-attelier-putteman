@@ -149,6 +149,9 @@ export const TEMPLATES = ['tshirt', 'hoodie', 'mok', 'draagtas', 'pet'];
 export const FONTS = ['Inter', 'Playfair Display', 'Bebas Neue', 'Pacifico', 'Caveat'];
 const HEX = /^#[0-9a-f]{6}$/i;
 
+// kant-en-klare mok-ontwerpen (zelfde ids als in assets/js/designer.js)
+export const MUG_TEMPLATES = { beste: 'De beste … ter wereld', familie: 'Family', polaroid: 'Polaroid', verjaardag: 'Verjaardag', liefde: 'Liefde', kerst: 'Kerst' };
+
 function cleanDesigner(d, fields, variants) {
   if (!d || !TEMPLATES.includes(d.template)) return null;
   const ids = new Set(fields.map((f) => f.id));
@@ -283,6 +286,7 @@ export async function priceLine(cat, itemIn, hasFile) {
         out.image = { key: im.key, name: s(im.name, 200), x: num(im.x, 0, 1), y: num(im.y, 0, 1), scale: num(im.scale, 0.1, 1), ...(cmOk(im.cm) ? { cm: im.cm.map((v) => Math.round(v * 10) / 10) } : {}) };
         fields[side.image_field] = { key: im.key, name: out.image.name };
       }
+      if (src && typeof src.tpl === 'string' && MUG_TEMPLATES[src.tpl] && (out.text || out.image)) out.tpl = src.tpl;
       if (out.text || out.image) design.sides[side.id] = out;
     }
     if (p.designer.require_any && !Object.keys(design.sides).length) throw new Error(`${p.title}: voeg een tekst of afbeelding toe aan je ontwerp`);
@@ -341,6 +345,7 @@ export async function priceLine(cat, itemIn, hasFile) {
       ...pers.map((x) => (x.type === 'image' ? `${x.label}: bestand ${x.name}` : `${x.label}: "${x.value}"`)),
       ...(design && p.designer ? p.designer.sides.flatMap((sd) => {
         const x = design.sides[sd.id], cmTxt = (a) => `${String(a[0]).replace('.', ',')} × ${String(a[1]).replace('.', ',')} cm`, out = [];
+        if (x && x.tpl) out.push(`${sd.label}: ontwerp "${MUG_TEMPLATES[x.tpl]}"`);
         if (x && x.image && x.image.cm) out.push(`${sd.label}: afbeelding ${cmTxt(x.image.cm)}`);
         if (x && x.text && x.text.cm) out.push(`${sd.label}: tekst ${cmTxt(x.text.cm)}`);
         return out;

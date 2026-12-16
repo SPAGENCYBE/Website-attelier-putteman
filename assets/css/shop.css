@@ -369,3 +369,12 @@ div.contact-action { cursor: default; }
 #dmsg{min-height:1.2em;margin-bottom:8px}
 .ok-msg{color:#7fbf6a}
 .sum-row.disc span:last-child{color:#7fbf6a;font-weight:700}
+
+/* mok-templates */
+.dz-tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:6px}
+.dz-tpl{display:flex;flex-direction:column;align-items:center;gap:4px;padding:5px;border-radius:12px;border:1.5px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);cursor:pointer;color:inherit;font:inherit}
+.dz-tpl canvas{width:100%;aspect-ratio:2/1;border-radius:7px;display:block;background:#fff}
+.dz-tpl small{font-size:.72rem;opacity:.85;line-height:1.2;text-align:center}
+.dz-tpl.on{border-color:var(--orange);box-shadow:0 0 0 2px rgba(255,162,57,.25)}
+.dz-tpl:hover{border-color:rgba(255,162,57,.6)}
+.dz-tpl-free{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:2/1;border-radius:7px;border:1.5px dashed rgba(255,255,255,.3);font-size:.78rem;font-weight:700;text-align:center;line-height:1.25}

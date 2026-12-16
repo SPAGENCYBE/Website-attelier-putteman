@@ -159,14 +159,109 @@
   const svgUrl = (svg) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 
   /** Tekent tekst en afbeelding van één kant in de drukzone (coördinaten in ontwerp-eenheden). */
-  function drawDesign(g, [x0, y0, w, h], s, onReady) {
+
+  /* ---------- kant-en-klare templates voor de mok ----------
+     Coördinaten zijn fracties van de drukzone (19 × 9,5 cm). De klant past naam en foto aan. */
+  const heartPath = (g, cx, cy, r) => {
+    g.moveTo(cx, cy + r * 0.9);
+    g.bezierCurveTo(cx - r * 1.6, cy - r * 0.1, cx - r * 0.9, cy - r * 1.25, cx, cy - r * 0.45);
+    g.bezierCurveTo(cx + r * 0.9, cy - r * 1.25, cx + r * 1.6, cy - r * 0.1, cx, cy + r * 0.9);
+  };
+  const shapePath = (g, shape, cx, cy, sw, sh) => {
+    g.beginPath();
+    if (shape === 'circle') g.ellipse(cx, cy, sw / 2, sh / 2, 0, 0, Math.PI * 2);
+    else if (shape === 'heart') heartPath(g, cx, cy + sh * 0.06, sw / 2);
+    else if (shape === 'hex') { for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; g.lineTo(cx + (sw / 2) * Math.cos(a), cy + (sh / 2) * Math.sin(a)); } g.closePath(); }
+    else g.rect(cx - sw / 2, cy - sh / 2, sw, sh);
+  };
+  const F = (w, fam, px) => `${w} ${px}px "${fam}"`;
+  const seeded = (n) => { let x = n; return () => ((x = (x * 9301 + 49297) % 233280) / 233280); };
+  const MUG_TPL = [
+    { id: 'beste', name: 'De beste … ter wereld', fonts: ['Pacifico', 'Bebas Neue'],
+      text: { value: 'PAPA', font: 'Bebas Neue', color: '#1f3a8a', size: 0.17, x: 0.3, y: 0.52 },
+      photo: { shape: 'circle', x: 0.75, y: 0.5, w: 0.34 },
+      bg(g, x0, y0, w, h) {
+        g.fillStyle = '#fffaf0'; g.fillRect(x0, y0, w, h);
+        g.fillStyle = '#f2e6cc'; g.fillRect(x0, y0 + h * 0.9, w, h * 0.1);
+        g.font = F(400, 'Pacifico', h * 0.13); g.fillStyle = '#c9a66b'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText('De beste', x0 + w * 0.3, y0 + h * 0.22); g.fillText('ter wereld', x0 + w * 0.3, y0 + h * 0.8);
+        g.fillStyle = '#c62828'; [[0.09, 0.5], [0.51, 0.5]].forEach(([fx, fy]) => { g.beginPath(); heartPath(g, x0 + w * fx, y0 + h * fy, h * 0.035); g.fill(); });
+      } },
+    { id: 'familie', name: 'Family', fonts: ['Caveat'],
+      text: { value: 'Familie Janssens', font: 'Caveat', color: '#111111', size: 0.075, x: 0.3, y: 0.8 },
+      photo: { shape: 'hex', x: 0.68, y: 0.5, w: 0.4 },
+      bg(g, x0, y0, w, h) {
+        const gr = g.createLinearGradient(x0, y0, x0 + w, y0 + h); gr.addColorStop(0, '#f4fbf8'); gr.addColorStop(1, '#dcefe8');
+        g.fillStyle = gr; g.fillRect(x0, y0, w, h);
+        g.font = F(700, 'Caveat', h * 0.36); g.fillStyle = '#111111'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Family', x0 + w * 0.3, y0 + h * 0.46);
+        g.strokeStyle = '#111111'; g.lineWidth = h * 0.012; g.lineCap = 'round';
+        [[0.12, 0.17, 0.05], [0.93, 0.2, 0.04], [0.92, 0.82, 0.035], [0.47, 0.14, 0.03]].forEach(([fx, fy, r]) => { g.beginPath(); heartPath(g, x0 + w * fx, y0 + h * fy, h * r * 2); g.stroke(); });
+      } },
+    { id: 'polaroid', name: 'Polaroid', fonts: ['Caveat'],
+      text: { value: 'Onze mooiste dag', font: 'Caveat', color: '#333333', size: 0.06, x: 0.5, y: 0.83 },
+      photo: { shape: 'rect', x: 0.5, y: 0.43, w: 0.28, hr: 1 },
+      bg(g, x0, y0, w, h) {
+        g.fillStyle = '#ffffff'; g.fillRect(x0, y0, w, h);
+        const fw = w * 0.32, fh = h * 0.86, fx = x0 + w / 2 - fw / 2, fy = y0 + h * 0.05;
+        g.save(); g.shadowColor = 'rgba(0,0,0,.22)'; g.shadowBlur = h * 0.04; g.shadowOffsetY = h * 0.01; g.fillStyle = '#fdfdfb'; g.fillRect(fx, fy, fw, fh); g.restore();
+        g.strokeStyle = '#e8e4dc'; g.lineWidth = 1; g.strokeRect(fx, fy, fw, fh);
+        g.fillStyle = 'rgba(255,214,120,.75)'; g.save(); g.translate(x0 + w / 2, fy); g.rotate(-0.06); g.fillRect(-w * 0.05, -h * 0.03, w * 0.1, h * 0.07); g.restore();
+        const r = seeded(7); g.fillStyle = '#c9a66b';
+        for (let i = 0; i < 26; i++) { const side = i % 2 ? 0.08 + r() * 0.22 : 0.7 + r() * 0.22; g.beginPath(); g.arc(x0 + w * side, y0 + h * (0.1 + r() * 0.8), h * (0.006 + r() * 0.012), 0, Math.PI * 2); g.fill(); }
+      } },
+    { id: 'verjaardag', name: 'Verjaardag', fonts: ['Pacifico', 'Bebas Neue'],
+      text: { value: 'Emma', font: 'Pacifico', color: '#e91e63', size: 0.12, x: 0.31, y: 0.6 },
+      photo: { shape: 'circle', x: 0.76, y: 0.5, w: 0.34 },
+      bg(g, x0, y0, w, h) {
+        g.fillStyle = '#fffdf7'; g.fillRect(x0, y0, w, h);
+        const r = seeded(3), cols = ['#ffa239', '#e91e63', '#1f3a8a', '#2e7d32', '#c9a66b'];
+        for (let i = 0; i < 70; i++) { g.fillStyle = cols[i % cols.length]; g.save(); g.translate(x0 + r() * w, y0 + r() * h); g.rotate(r() * 3); g.fillRect(0, 0, h * 0.025, h * 0.01); g.restore(); }
+        g.font = F(400, 'Bebas Neue', h * 0.2); g.fillStyle = '#393a2e'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('HAPPY BIRTHDAY', x0 + w * 0.31, y0 + h * 0.27);
+        [['#e91e63', 0.07], ['#ffa239', 0.55]].forEach(([c, fx]) => { const bx = x0 + w * fx, by = y0 + h * 0.3; g.fillStyle = c; g.beginPath(); g.ellipse(bx, by, h * 0.06, h * 0.08, 0, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#555'; g.lineWidth = 1; g.beginPath(); g.moveTo(bx, by + h * 0.08); g.quadraticCurveTo(bx + h * 0.03, by + h * 0.2, bx, by + h * 0.32); g.stroke(); });
+      } },
+    { id: 'liefde', name: 'Liefde', fonts: ['Pacifico', 'Playfair Display'],
+      text: { value: 'Jan & Lies', font: 'Playfair Display', color: '#c62828', size: 0.09, x: 0.3, y: 0.66 },
+      photo: { shape: 'heart', x: 0.74, y: 0.5, w: 0.36 },
+      bg(g, x0, y0, w, h) {
+        g.fillStyle = '#fff6f6'; g.fillRect(x0, y0, w, h);
+        const r = seeded(11); g.fillStyle = 'rgba(198,40,40,.13)';
+        for (let i = 0; i < 28; i++) { g.beginPath(); heartPath(g, x0 + r() * w, y0 + r() * h, h * (0.02 + r() * 0.03)); g.fill(); }
+        g.font = F(400, 'Pacifico', h * 0.17); g.fillStyle = '#c62828'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('I love you', x0 + w * 0.3, y0 + h * 0.35);
+      } },
+    { id: 'kerst', name: 'Kerst', fonts: ['Pacifico', 'Playfair Display'],
+      text: { value: 'Familie Peeters', font: 'Playfair Display', color: '#ffffff', size: 0.075, x: 0.3, y: 0.68 },
+      photo: { shape: 'circle', x: 0.75, y: 0.5, w: 0.34 },
+      bg(g, x0, y0, w, h) {
+        g.fillStyle = '#17402e'; g.fillRect(x0, y0, w, h);
+        const r = seeded(5); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1;
+        for (let i = 0; i < 40; i++) { const cx = x0 + r() * w, cy = y0 + r() * h, rr = h * (0.008 + r() * 0.018); for (let k = 0; k < 3; k++) { const a = (k * Math.PI) / 3; g.beginPath(); g.moveTo(cx - rr * Math.cos(a), cy - rr * Math.sin(a)); g.lineTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a)); g.stroke(); } }
+        g.font = F(400, 'Pacifico', h * 0.13); g.fillStyle = '#e8c77a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Vrolijk kerstfeest', x0 + w * 0.3, y0 + h * 0.36);
+      } },
+  ];
+  const tplOf = (id) => MUG_TPL.find((t) => t.id === id);
+  const slotBox = (t, x0, y0, w, h) => { const sw = t.photo.w * w, sh = sw * (t.photo.hr || 1); return [x0 + t.photo.x * w, y0 + t.photo.y * h, sw, sh]; };
+
+  function drawDesign(g, [x0, y0, w, h], s, onReady, final) {
     if (!s) return;
     g.save(); g.beginPath(); g.rect(x0, y0, w, h); g.clip();
+    const T = s.tpl && tplOf(s.tpl);
+    if (T) {
+      T.bg(g, x0, y0, w, h);
+      const [cx, cy, sw, sh] = slotBox(T, x0, y0, w, h);
+      g.save(); shapePath(g, T.photo.shape, cx, cy, sw, sh);
+      if (!s.image && !final) { g.fillStyle = 'rgba(57,58,46,.12)'; g.fill(); g.fillStyle = '#6b6c5f'; g.font = `600 ${h * 0.06}px Inter`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Jouw foto', cx, cy); }
+      g.clip();
+    }
     if (s.image) {
       const iw = s.image.scale * w, ih = iw / (s.image.ar || 1), cx = x0 + s.image.x * w, cy = y0 + s.image.y * h;
       const im = s.image.preview && cachedImg(s.image.preview, onReady);
       if (im) g.drawImage(im, cx - iw / 2, cy - ih / 2, iw, ih);
       else { g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(cx - iw / 2, cy - ih / 2, iw, ih); g.fillStyle = '#393a2e'; g.font = '600 11px Inter'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText((s.image.name || 'bestand').slice(0, 20), cx, cy); }
+    }
+    if (T) {
+      g.restore();
+      const [cx, cy, sw, sh] = slotBox(T, x0, y0, w, h);
+      shapePath(g, T.photo.shape, cx, cy, sw, sh); g.lineWidth = h * 0.018; g.strokeStyle = T.id === 'kerst' ? '#e8c77a' : '#ffffff'; g.stroke();
     }
     if (s.text && s.text.value) {
       const f = FONTS.find((x) => x.id === s.text.font) || FONTS[0];
@@ -535,12 +630,20 @@
       else o.size = Math.max(0.03, Math.min(0.5, o.size * f));
       sel = el; syncSize(); drawStage(); ctx.onChange();
     }
+    function fitToSlot(sd) {
+      const T = tplOf(sd.tpl); if (!T || !sd.image) return;
+      const [, , zw] = zone(), sw = T.photo.w * zw, sh = sw * (T.photo.hr || 1), ar = sd.image.ar || 1;
+      sd.image.x = T.photo.x; sd.image.y = T.photo.y;
+      sd.image.scale = Math.min(1, Math.max(0.1, (Math.max(sw, sh * ar) / zw) * 1.02));
+    }
     function drawPanel() {
       const sc = sideCfg(), s = cur();
       const tf = sc.text_field && field(sc.text_field), imf = sc.image_field && field(sc.image_field);
       const extra = (f) => (f && f.extra ? ` <small>(+€ ${f.extra.toFixed(2).replace('.', ',')})</small>` : '');
       const sideExtra = sc.extra ? `<div class="dz-extra">${esc(sc.label)} bedrukken: + € ${sc.extra.toFixed(2).replace('.', ',')} (één keer, tekst en afbeelding samen)</div>` : '';
-      panel.innerHTML = `${sideExtra}
+      const tplHtml = d.template === 'mok' ? `<div class="dz-block"><div class="opt-label"><span>Kies een ontwerp</span><small>of ontwerp zelf</small></div>
+          <div class="dz-tpls"><button type="button" class="dz-tpl${s.tpl ? '' : ' on'}" data-tpl=""><span class="dz-tpl-free">Zelf<br>ontwerpen</span></button>${MUG_TPL.map((t) => `<button type="button" class="dz-tpl${s.tpl === t.id ? ' on' : ''}" data-tpl="${t.id}" title="${esc(t.name)}"><canvas width="240" height="120"></canvas><small>${esc(t.name)}</small></button>`).join('')}</div></div>` : '';
+      panel.innerHTML = `${sideExtra}${tplHtml}
         ${tf ? `<div class="dz-block"><div class="opt-label"><span>Tekst${d.sides.length > 1 ? ' — ' + esc(sc.label.toLowerCase()) : ''}${extra(tf)}</span><small class="cnt">${(s.text && s.text.value || '').length}/${tf.max}</small></div>
           <input type="text" id="dzText" maxlength="${tf.max}" placeholder="${esc(tf.help || 'Typ hier je tekst')}" value="${esc(s.text ? s.text.value : '')}" autocomplete="off">
           <div class="dz-fonts">${FONTS.map((f) => `<button type="button" class="opt dz-font" data-font="${esc(f.id)}" style="font-family:'${esc(f.id)}';font-weight:${f.weight}">${esc(f.label)}</button>`).join('')}</div>
@@ -553,6 +656,25 @@
             <span class="t"><b>${s.image ? esc(s.image.name) : 'Afbeelding opladen'}</b><small>JPG of PNG (PDF kan ook, dan zie je geen voorbeeld)</small></span>
             <input type="file" id="dzFile" accept="image/jpeg,image/png,application/pdf"></label></div>` : ''}
         <div class="dz-tools"><span class="dz-cm"></span><button type="button" class="link-btn" id="dzCenter">Centreren</button></div>`;
+      // templates
+      panel.querySelectorAll('.dz-tpl').forEach((b) => {
+        const cv = b.querySelector('canvas'), t = tplOf(b.dataset.tpl);
+        if (cv && t) {
+          const paintThumb = () => { const g = cv.getContext('2d'); g.clearRect(0, 0, 240, 120); drawDesign(g, [0, 0, 240, 120], { tpl: t.id, text: { ...t.text } }, null, false); };
+          paintThumb(); Promise.all([...t.fonts, t.text.font].map(loadFont)).then(paintThumb);
+        }
+        b.onclick = () => {
+          if (!b.dataset.tpl) { delete s.tpl; drawPanel(); drawStage(); ctx.onChange(); return; }
+          const tt = tplOf(b.dataset.tpl);
+          s.tpl = tt.id;
+          const keep = s.text && s.text.value && !MUG_TPL.some((x) => x.text.value === s.text.value) ? s.text.value : tt.text.value;
+          s.text = { ...tt.text, value: keep, auto: false };
+          if (s.image) fitToSlot(s);
+          sel = s.image ? 'image' : 'text';
+          Promise.all([...tt.fonts, tt.text.font].map(loadFont)).then(() => { drawStage(); ctx.onChange(); });
+          drawPanel(); drawStage(); ctx.onChange();
+        };
+      });
       // tekst
       const ti = panel.querySelector('#dzText');
       if (ti) {
@@ -583,7 +705,8 @@
             let ar = 1;
             if (r.preview) { try { const im = await loadImg(r.preview); ar = im.naturalWidth / im.naturalHeight || 1; } catch { /* geen voorbeeld */ } }
             s.image = { key: r.key, name: r.name, preview: r.preview, ar, scale: 0.6, x: 0.5, y: s.text ? 0.62 : 0.5 };
-            if (s.text && s.text.y > 0.4 && s.text.y < 0.6) s.text.y = 0.18;
+            if (s.tpl && tplOf(s.tpl)) fitToSlot(s);
+            else if (s.text && s.text.y > 0.4 && s.text.y < 0.6) s.text.y = 0.18;
             sel = 'image'; drawPanel(); drawStage(); ctx.onChange();
           } catch (e) { ctx.toast(e.message); drawPanel(); }
         };
@@ -654,7 +777,7 @@
     const d = product.designer;
     const lbl = d.color_variant ? st.variants[d.color_variant] : null;
     const colors = ((lbl && d.colors[lbl]) || Object.values(d.colors)[0] || '#f7f6f2').split('|');
-    const used = d.sides.filter((x) => { const s = st.design.sides[x.id]; return s && ((s.text && s.text.value.trim()) || s.image); });
+    const used = d.sides.filter((x) => { const s = st.design.sides[x.id]; return s && ((s.text && s.text.value.trim()) || s.image || s.tpl); });
     const sides = used.length ? used : [d.sides[0]];
     const S = 2, cw = W * S;
     const c = document.createElement('canvas');
@@ -671,7 +794,7 @@
       if (s.image && s.image.preview) { try { const im = await loadImg(s.image.preview); IMG.set(s.image.preview, { img: im, waits: [] }); } catch { /* geen voorbeeld */ } }
       g.save();
       g.translate(i * cw, 0); g.scale(S, S);
-      drawDesign(g, [x0, y0, w, h], s);
+      drawDesign(g, [x0, y0, w, h], s, null, true);
       g.restore();
       g.fillStyle = '#393a2e'; g.font = `700 ${15 * S}px Inter`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
       g.fillText(`${product.title} — ${sd.label}${lbl ? ' — ' + lbl : ''}`, i * cw + cw / 2, (H + 26) * S);
@@ -687,6 +810,7 @@
       return [k, {
         ...(s.text && s.text.value && s.text.value.trim() ? { text: { value: s.text.value, font: s.text.font, color: s.text.color, size: s.text.size, x: s.text.x, y: s.text.y, ...(cm.text ? { cm: cm.text.map(r1) } : {}) } } : {}),
         ...(s.image ? { image: { key: s.image.key, name: s.image.name, x: s.image.x, y: s.image.y, scale: s.image.scale, ...(cm.image ? { cm: cm.image.map(r1) } : {}) } } : {}),
+        ...(s.tpl && tplOf(s.tpl) ? { tpl: s.tpl } : {}),
       }];
     }).filter(([, s]) => s.text || s.image)),
   });

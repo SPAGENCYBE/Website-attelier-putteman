@@ -64,6 +64,13 @@ assert.match(r.data.error, /kleur/);
 r = await call('POST', '/api/quote', { items: [{ ...shirt, fields: { front: 'x'.repeat(41) } }] });
 assert.match(r.data.error, /maximaal 40/);
 r = await call('POST', '/api/quote', { items: [shirt, { slug: 'mok-met-foto', qty: 1, fields: { photo: logo } }] });
+{
+  const tq = await call('POST', '/api/quote', { items: [{ slug: 'mok-met-foto', qty: 1, design: { sides: { front: { tpl: 'kerst', text: { value: 'Familie Peeters', font: 'Playfair Display', color: '#ffffff', size: 0.075, x: 0.3, y: 0.68 }, image: { key: logo.key, name: 'x.png', x: 0.75, y: 0.5, scale: 0.4 } } } } }] });
+  assert.equal(tq.status, 200, JSON.stringify(tq.data));
+  assert.match(tq.data.lines[0].summary, /ontwerp "Kerst"/);
+  const bad = await call('POST', '/api/quote', { items: [{ slug: 'mok-met-foto', qty: 1, design: { sides: { front: { tpl: 'hack', image: { key: logo.key, name: 'x.png', x: 0.5, y: 0.5, scale: 0.4 } } } } }] });
+  assert.doesNotMatch(bad.data.lines[0].summary, /ontwerp/);
+}
 assert.equal(r.status, 200, JSON.stringify(r.data));
 // shirt: 19.95 + 2 (XXL) + 3 (logo) = 24.95 x2 = 49.90 ; mok 14.95 -> 64.85 >= 60 -> gratis verzending
 assert.equal(r.data.lines[0].unit_incl, 24.95);
