@@ -201,7 +201,7 @@
             <div class="qty"><button type="button" data-q="-1" aria-label="Minder">−</button><input type="number" min="1" max="${p.max_qty}" value="${st.qty}" aria-label="Aantal"><button type="button" data-q="1" aria-label="Meer">+</button></div>
             <button class="btn add" type="button" ${p.sold_out ? 'disabled' : ''}>${p.sold_out ? 'Uitverkocht' : st.editId ? 'Wijziging bewaren' : 'In winkelmand'}</button>
           </div>
-          <p class="muted small">Twijfel je over je ontwerp? Wij controleren elke personalisatie voor we starten en nemen contact op als er iets niet klopt.</p>
+          ${p.fields.length || p.designer ? `<p class="muted small">Twijfel je over je ontwerp? Wij controleren elke personalisatie voor we starten en nemen contact op als er iets niet klopt.</p>` : ""}
         </div>
       </div>`;
 

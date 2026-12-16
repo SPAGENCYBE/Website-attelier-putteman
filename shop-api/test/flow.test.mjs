@@ -38,7 +38,8 @@ const call = async (method, path, body, headers = {}) => {
 // 1. catalogus
 let r = await call('GET', '/api/products');
 assert.equal(r.status, 200);
-assert.deepEqual(r.data.products.map((p) => p.slug), ['t-shirt-eigen-tekst', 'hoodie-naam-logo', 'mok-met-foto']);
+assert.deepEqual(r.data.products.map((p) => p.slug).slice(0, 3), ['t-shirt-eigen-tekst', 'hoodie-naam-logo', 'mok-met-foto']);
+assert.equal(r.data.products.length, 18);
 assert.equal(r.headers.get('Access-Control-Allow-Origin'), 'https://www.atelier-putteman.be');
 assert.deepEqual(r.data.settings.shipping.map((s) => s.id), ['ship', 'pickup']);
 
