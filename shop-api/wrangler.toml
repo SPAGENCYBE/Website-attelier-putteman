@@ -37,7 +37,7 @@ SELLER_EMAIL = "info@atelier-putteman.be"
 
 [[kv_namespaces]]
 binding = "ORDERS"
-id = "VUL_IN_NA_AANMAKEN"
+id = "c3452bfeb1b84bc8965530110d252b31"
 
 # Gedeelde factuurteller (bv. met andere shops van dezelfde onderneming)
 [[kv_namespaces]]
