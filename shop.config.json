@@ -33,5 +33,6 @@
   "bank_bic": "",
   "invoices_kv_id": "84a0b1afedcf4f9b86a7f0ccdd2a2b1c",
   "texts": {},
-  "replace": {}
+  "replace": {},
+  "asset_base": "https://raw.githubusercontent.com/SPAGENCYBE/Website-attelier-putteman/webshop"
 }

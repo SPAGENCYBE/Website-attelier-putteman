@@ -146,7 +146,7 @@ THEME_DARK = {q(c.get("colors", {}).get("dark", "#393a2e"))}
 THEME_ACCENT = {q(c.get("colors", {}).get("accent", "#ffa239"))}
 ORDER_PREFIX = {q(c.get("order_prefix", "WS"))}
 SITE_URL = {q("https://" + d)}
-WORKER_URL = {q(worker_url(c))}
+{"ASSET_BASE = " + q(c["asset_base"]) + "   # foto's in de beheerpagina (tot de site live staat)" + chr(10) if c.get("asset_base") else ""}WORKER_URL = {q(worker_url(c))}
 ALLOWED_ORIGINS = {q(f"https://{d},https://{bare}")}
 PAYMENT_MODE = {q(c.get("payment_mode", "mollie"))}          # "mollie", "transfer" (overschrijving) of "test" (niets betalen)
 SHIPPING_EUR = {q(c.get("shipping_eur", 6.95))}

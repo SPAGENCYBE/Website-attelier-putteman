@@ -89,7 +89,7 @@ document.addEventListener('click',async e=>{
 
 /* ---------- producten ---------- */
 let CAT=null,cur=null;
-const img=u=>/^assets\\//.test(u)?'${String((env && env.SITE_URL) || '').replace(/'/g, '')}/'+u:u;
+const img=u=>/^assets\\//.test(u)?'${String((env && (env.ASSET_BASE || env.SITE_URL)) || '').replace(/'/g, '')}/'+u:u;
 async function loadProducts(){CAT=await api('/api/admin/catalog');renderPlist();}
 function renderPlist(){$('#plist').innerHTML=CAT.products.map((p,i)=>'<div class="card pcard" data-i="'+i+'">'+(p.images[0]?'<img src="'+esc(img(p.images[0]))+'">':'')+'<div class="row"><b>'+esc(p.title)+'</b>'+(p.active?'':'<span class="badge">verborgen</span>')+'</div><div class="muted">'+esc(p.category)+' · '+eur(p.price)+(p.stock!==null?' · voorraad '+p.stock:'')+'</div></div>').join('');
   document.querySelectorAll('.pcard').forEach(c=>c.onclick=()=>edit(+c.dataset.i));}
