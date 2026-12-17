@@ -107,6 +107,22 @@
           <rect x="164" y="160" width="16" height="34" fill="${c}"/><rect x="320" y="160" width="16" height="34" fill="${c}"/>`;
       },
     },
+    boxer: {
+      // boxershort: bedrukking op de tailleband (zoals onze Reuzendrager-boxers); tweede kleur = band in 2D
+      sides: { front: [112, 98, 276, 22.7] },
+      cm: { front: [26, 2.1] }, // maximale drukzone op de band in cm (breedte x hoogte)
+      photo: { front: { src: '../img/mockup/boxer-voor.webp', zone: [0.2293, 0.1771, 0.5362, 0.0503] } },
+      draw(side, [c, band]) {
+        band = band || c;
+        const s = seam(c), BOX = 'M112 124 L388 124 L398 290 L410 400 L282 412 Q266 336 250 310 Q234 336 218 412 L90 400 L102 290 Z';
+        return `${defs(c)}<g filter="url(#apdDrop)">${body(BOX, c)}</g>
+          <path d="M90 400 L218 412 M282 412 L410 400" stroke="${s}" stroke-width="7" opacity=".55"/>
+          <path d="M206 128 Q200 236 236 300 Q250 316 264 300 Q300 236 294 128" stroke="${s}" stroke-width="2.5" fill="none" opacity=".7"/>
+          <rect x="106" y="92" width="288" height="34" rx="5" fill="${band}"/>
+          <rect x="106" y="92" width="288" height="34" rx="5" fill="url(#apdShade)"/>
+          <path d="M108 125 H392" stroke="${s}" stroke-width="2" opacity=".7"/>`;
+      },
+    },
     pet: {
       sides: { front: [178, 150, 144, 112] },
       draw(side, [a, b]) {
@@ -681,7 +697,7 @@
         ti.oninput = () => {
           const v = ti.value;
           if (!v.trim()) { delete s.text; }
-          else { const [, , zw0, zh0] = zone(); s.text = s.text || { font: 'Inter', color: autoInk(), auto: true, size: 0.16 * Math.min(1, (zh0 / zw0) * 1.25), x: 0.5, y: s.image ? 0.2 : (zh0 < zw0 ? 0.5 : 0.35) }; s.text.value = v; }
+          else { const [, , zw0, zh0] = zone(); s.text = s.text || { font: 'Inter', color: autoInk(), auto: true, size: zh0 < zw0 * 0.25 ? 0.6 * (zh0 / zw0) : 0.16 * Math.min(1, (zh0 / zw0) * 1.25), x: 0.5, y: s.image ? 0.2 : (zh0 < zw0 ? 0.5 : 0.35) }; s.text.value = v; }
           sel = 'text';
           panel.querySelector('.cnt').textContent = `${v.length}/${tf.max}`;
           markOpts(); drawStage(); ctx.onChange();
