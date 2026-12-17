@@ -109,9 +109,9 @@
     },
     boxer: {
       // boxershort: bedrukking op de tailleband (zoals onze Reuzendrager-boxers); tweede kleur = band in 2D
-      sides: { front: [112, 98, 276, 22.7] },
-      cm: { front: [26, 2.1] }, // maximale drukzone op de band in cm (breedte x hoogte)
-      photo: { front: { src: '../img/mockup/boxer-voor.webp', zone: [0.2293, 0.1771, 0.5362, 0.0503] } },
+      sides: { front: [112, 99.8, 276, 18.44] }, // band = 35 mm hoog, bedrukking max. 20 mm
+      cm: { front: [30, 2.0] }, // maximale drukzone op de band in cm (breedte x hoogte)
+      photo: { front: { src: '../img/mockup/boxer-voor.webp', zone: [0.2557, 0.1828, 0.4832, 0.0368] } },
       draw(side, [c, band]) {
         band = band || c;
         const s = seam(c), BOX = 'M112 124 L388 124 L398 290 L410 400 L282 412 Q266 336 250 310 Q234 336 218 412 L90 400 L102 290 Z';
