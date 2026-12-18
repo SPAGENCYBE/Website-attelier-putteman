@@ -1,6 +1,10 @@
 /* Atelier Putteman — webshop (gedeeld door alle shoppagina's) */
 (() => {
   const API = ((document.querySelector('meta[name="ap-shop-api"]') || {}).content || '').replace(/\/$/, '');
+  // Prijzen tijdelijk verborgen: klanten sturen een bestelaanvraag, de prijs bevestigen we per mail.
+  // Weer tonen? Zet dit op false.
+  const HIDE_PRICES = true;
+  if (HIDE_PRICES) document.documentElement.classList.add('no-prices');
   const CART_KEY = 'ap-cart';
   const TOKEN_KEY = 'ap-token';
   const $ = (s, r = document) => r.querySelector(s);
@@ -86,8 +90,14 @@
   }
 
   let CATALOG = null;
+  // Boxershorts: tot de backend het sjabloon 'boxer' kent, staat het in de beheerpagina als 'pet'
+  // bij producten met 'boxer' of 'onderbroek' in de slug. Hier zetten we het om naar het boxer-sjabloon.
+  function boxerFix(c) {
+    for (const p of (c && c.products) || []) if (p.designer && p.designer.template === 'pet' && /boxer|onderbroek/i.test(p.slug)) p.designer.template = 'boxer';
+    return c;
+  }
   async function catalog() {
-    if (!CATALOG) CATALOG = api('/api/products').catch((e) => {
+    if (!CATALOG) CATALOG = api('/api/products').then(boxerFix, (e) => {
       // backend (nog) niet bereikbaar: overschakelen op de testmodus
       if (!DEMO && window.AP_DEMO_CATALOG && (!e.status || e.status >= 500)) { DEMO = true; return api('/api/products'); }
       CATALOG = null; throw e;
@@ -170,7 +180,7 @@
     if (D && D.color_variant && !st.variants[D.color_variant]) { const v = p.variants.find((x) => x.name === D.color_variant); if (v && v.values[0]) st.variants[D.color_variant] = v.values[0].label; }
     for (const v of p.variants) if (!v.values.some((x) => x.label === st.variants[v.name]) && v.values.length === 1) st.variants[v.name] = v.values[0].label;
     const el = productSheet();
-    const plus = (n) => (n ? `<small>+${eur(n).replace('€ ', '€')}</small>` : '');
+    const plus = (n) => (n && !HIDE_PRICES ? `<small>+${eur(n).replace('€ ', '€')}</small>` : '');
 
     el.innerHTML = `<button class="x-btn" aria-label="Sluiten">×</button>
       <div class="pd">
@@ -188,7 +198,7 @@
           <div class="pd-meta">${p.lead_time ? `<span>Klaar in ${esc(p.lead_time)}</span>` : ''}<span>Met de hand afgewerkt</span>${p.stock !== null && p.stock > 0 && p.stock < 6 ? `<span>Nog ${p.stock} op voorraad</span>` : ''}</div>
           ${p.variants.map((v) => `<div class="opt-group" data-v="${esc(v.name)}"><div class="opt-label">${esc(v.name)}<small class="v-chosen"></small></div>
             <div class="opt-row" role="radiogroup" aria-label="${esc(v.name)}">${v.values.map((x) => `<button type="button" role="radio" class="opt" data-val="${esc(x.label)}">${esc(x.label)}${plus(x.extra)}</button>`).join('')}</div></div>`).join('')}
-          ${p.fields.filter((f) => !mapped.has(f.id)).map((f) => `<div class="field" data-f="${esc(f.id)}"><div class="opt-label"><span>${esc(f.label)}${f.required ? ' *' : ''} ${f.extra ? `<small>(+${eur(f.extra)})</small>` : ''}</span>${f.type !== 'image' ? `<small class="cnt"></small>` : '<small>optioneel</small>'.replace('optioneel', f.required ? '' : 'optioneel')}</div>
+          ${p.fields.filter((f) => !mapped.has(f.id)).map((f) => `<div class="field" data-f="${esc(f.id)}"><div class="opt-label"><span>${esc(f.label)}${f.required ? ' *' : ''} ${f.extra && !HIDE_PRICES ? `<small>(+${eur(f.extra)})</small>` : ''}</span>${f.type !== 'image' ? `<small class="cnt"></small>` : '<small>optioneel</small>'.replace('optioneel', f.required ? '' : 'optioneel')}</div>
             ${f.type === 'image'
               ? `<label class="drop"><span class="thumb">＋</span><span class="t"><b>Kies een bestand</b><small>JPG, PNG of PDF${f.help ? ' · ' + esc(f.help) : ''}</small></span><input type="file" accept="image/jpeg,image/png,application/pdf"></label>`
               : f.type === 'textarea'
@@ -381,14 +391,14 @@
             <img src="${esc(img(l.image))}" alt=""${l.proof ? ' class="proof"' : ''}>
             <div><h4>${esc(l.title)}</h4><div class="s">${esc(lineSummary(l))}</div>
               <div style="margin-top:6px"><button class="link-btn edit">Aanpassen</button> &nbsp; <button class="link-btn del">Verwijderen</button></div></div>
-            <div class="r"><strong>${eur(l.unit_incl * l.qty)}</strong>
+            <div class="r">${HIDE_PRICES ? '' : `<strong>${eur(l.unit_incl * l.qty)}</strong>`}
               <div class="qty"><button data-d="-1" aria-label="Minder">−</button><input value="${l.qty}" aria-label="Aantal" inputmode="numeric"><button data-d="1" aria-label="Meer">+</button></div></div>
           </div>`).join('') : '<p class="empty" style="padding:40px 0">Je winkelmand is nog leeg.<br><br><a class="btn secondary" href="index.html#producten">Naar de webshop</a></p>'}</div>
         ${c.length ? `<div class="cart-foot">
-          ${free ? `<div class="ship-bar">${sub >= free ? '✓ Je bestelling wordt gratis verzonden' : `Nog ${eur(free - sub)} tot gratis verzending`}<div class="track"><i style="width:${Math.min(100, (sub / free) * 100)}%"></i></div></div>` : ''}
-          <div class="sum-row"><span>Subtotaal</span><strong>${eur(sub)}</strong></div>
+          ${free && !HIDE_PRICES ? `<div class="ship-bar">${sub >= free ? '✓ Je bestelling wordt gratis verzonden' : `Nog ${eur(free - sub)} tot gratis verzending`}<div class="track"><i style="width:${Math.min(100, (sub / free) * 100)}%"></i></div></div>` : ''}
+          ${HIDE_PRICES ? '<p class="muted small">We bekijken je aanvraag en mailen je de prijs. Je betaalt pas na onze bevestiging.</p>' : `<div class="sum-row"><span>Subtotaal</span><strong>${eur(sub)}</strong></div>`}
           ${quote && quote.error ? `<div class="err-msg">${esc(quote.error)}</div>` : ''}
-          <a class="btn pay-btn" href="afrekenen.html">Afrekenen</a>
+          <a class="btn pay-btn" href="afrekenen.html">${HIDE_PRICES ? 'Aanvraag versturen' : 'Afrekenen'}</a>
           <p class="muted small" style="text-align:center">Verzendkosten en afhalen kies je bij het afrekenen.</p>
         </div>` : ''}`;
       el.querySelector('.x-btn').onclick = closeAll;
@@ -430,11 +440,11 @@
   /* ---------- productkaarten ---------- */
   function cardHtml(p) {
     const from = p.variants.some((v) => v.values.some((x) => x.extra)) || p.fields.some((f) => f.extra && f.required);
-    return `<button class="p-card${p.sold_out ? ' sold' : ''}" data-slug="${esc(p.slug)}" aria-label="${esc(p.title)}, ${eur(p.price)}">
+    return `<button class="p-card${p.sold_out ? ' sold' : ''}" data-slug="${esc(p.slug)}" aria-label="${esc(p.title)}${HIDE_PRICES ? '' : ', ' + eur(p.price)}">
       <div class="ph"><img loading="lazy" src="${esc(img(p.images[0]))}" alt=""></div>
       ${p.sold_out ? '<span class="tag">Uitverkocht</span>' : p.designer ? '<span class="tag">✦ Ontwerp zelf</span>' : p.fields.length ? '<span class="tag">Personaliseerbaar</span>' : ''}
       <div class="body"><span class="cat">${esc(p.category)}</span><h3>${esc(p.title)}</h3><p>${esc(p.short)}</p>
-        <div class="foot"><span class="price">${from ? '<small>vanaf</small>' : ''}${eur(p.price)}</span><span class="go">${p.designer ? 'Ontwerp →' : p.fields.length ? 'Personaliseer →' : 'Bekijk →'}</span></div></div></button>`;
+        <div class="foot"><span class="price">${HIDE_PRICES ? '<small>Prijs op aanvraag</small>' : `${from ? '<small>vanaf</small>' : ''}${eur(p.price)}`}</span><span class="go">${p.designer ? 'Ontwerp →' : p.fields.length ? 'Personaliseer →' : 'Bekijk →'}</span></div></div></button>`;
   }
 
   /* ---------- opstart ---------- */
@@ -447,5 +457,5 @@
   renderBadge();
   const y = document.getElementById('year'); if (y) y.textContent = new Date().getFullYear();
 
-  window.APShop = { get demo() { return DEMO; }, API, api, catalog, cart, setCart, toItem, openProduct, openCart, cardHtml, esc, eur, img, toast, token, lineSummary, store, TOKEN_KEY, CART_KEY };
+  window.APShop = { hidePrices: HIDE_PRICES, get demo() { return DEMO; }, API, api, catalog, cart, setCart, toItem, openProduct, openCart, cardHtml, esc, eur, img, toast, token, lineSummary, store, TOKEN_KEY, CART_KEY };
 })();

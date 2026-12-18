@@ -86,13 +86,13 @@
         <aside class="panel summary">
           <h3>Overzicht</h3>
           <ul class="sum-lines" id="lines"></ul>
-          <div class="code-row"><input id="dcode" placeholder="Kortingscode" autocomplete="off" aria-label="Kortingscode"><button type="button" class="btn secondary" id="dapply">Toepassen</button></div>
-          <div class="small" id="dmsg" aria-live="polite"></div>
-          <div class="sum-row"><span>Subtotaal</span><span id="sub">–</span></div>
+          <div class="np-hide code-row"><input id="dcode" placeholder="Kortingscode" autocomplete="off" aria-label="Kortingscode"><button type="button" class="btn secondary" id="dapply">Toepassen</button></div>
+          <div class="np-hide small" id="dmsg" aria-live="polite"></div>
+          <div class="np-hide sum-row"><span>Subtotaal</span><span id="sub">–</span></div>
           <div class="sum-row disc" id="discRow" hidden><span id="discLabel">Korting</span><span id="disc"></span></div>
-          <div class="sum-row" style="margin-top:6px"><span id="shipLabel">Verzending</span><span id="ship">–</span></div>
-          <div class="sum-row total" style="margin:14px 0"><span>Totaal</span><span id="tot">–</span></div>
-          <p class="muted small" id="vatNote"></p>
+          <div class="np-hide sum-row" style="margin-top:6px"><span id="shipLabel">Verzending</span><span id="ship">–</span></div>
+          <div class="np-hide sum-row total" style="margin:14px 0"><span>Totaal</span><span id="tot">–</span></div>
+          <p class="np-hide muted small" id="vatNote"></p>
           <label class="check" style="margin-top:14px" id="saveWrap" hidden><input type="checkbox" id="save_details" checked> Gegevens bewaren in mijn account</label>
           <label class="check" style="margin-top:12px"><input type="checkbox" id="terms"> <span>Ik ga akkoord met de <a href="algemene-voorwaarden.html" target="_blank">algemene voorwaarden</a> en weet dat gepersonaliseerde artikelen niet geruild of teruggestuurd kunnen worden.</span></label>
           <div class="err-msg" id="err" style="margin-top:12px" aria-live="assertive"></div>
@@ -143,7 +143,7 @@
       try {
         quote = await S.api('/api/quote', { json: { items: items.map(S.toItem), shipping, discount_code: code } });
         $('#err').textContent = '';
-        $('#lines').innerHTML = quote.lines.map((l, i) => `<li><strong>${l.amount} × ${S.esc(l.title)}</strong><span>${S.eur(l.incl)}</span><small>${S.esc(S.lineSummary(items[i]))}</small></li>`).join('');
+        $('#lines').innerHTML = quote.lines.map((l, i) => `<li><strong>${l.amount} × ${S.esc(l.title)}</strong><span>${S.hidePrices ? '' : S.eur(l.incl)}</span><small>${S.esc(S.lineSummary(items[i]))}</small></li>`).join('');
         const t = quote.totals;
         $('#sub').textContent = S.eur(t.subtotal_incl ?? (t.total_incl - t.shipping_incl));
         $('#discRow').hidden = !t.discount_incl;
@@ -155,17 +155,17 @@
         $('#shipLabel').textContent = t.shipping_label;
         $('#ship').textContent = t.shipping_incl ? S.eur(t.shipping_incl) : 'gratis';
         $('#tot').textContent = S.eur(t.total_incl);
-        $('#pay').textContent = `Bestelling plaatsen · ${S.eur(t.total_incl)}`;
+        $('#pay').textContent = S.hidePrices ? 'Bestelaanvraag versturen' : `Bestelling plaatsen · ${S.eur(t.total_incl)}`;
         $('#vatNote').textContent = t.vat_exempt ? 'Bijzondere vrijstellingsregeling kleine ondernemingen: er wordt geen btw aangerekend.' : `Inclusief ${S.eur(t.vat)} btw.`;
-        $('#shipOpts').innerHTML = quote.shipping_options.map((o) => `<label class="radio-card"><input type="radio" name="ship" value="${o.id}" ${o.id === t.shipping_id ? 'checked' : ''}><span><b>${S.esc(o.label)}</b>${/^pickup/.test(o.id) ? '<br><small class="muted">We laten je weten wanneer je bestelling klaarligt.</small>' : ''}</span><b>${o.incl ? S.eur(o.incl) : 'gratis'}</b></label>`).join('');
+        $('#shipOpts').innerHTML = quote.shipping_options.map((o) => `<label class="radio-card"><input type="radio" name="ship" value="${o.id}" ${o.id === t.shipping_id ? 'checked' : ''}><span><b>${S.esc(o.label)}</b>${/^pickup/.test(o.id) ? '<br><small class="muted">We laten je weten wanneer je bestelling klaarligt.</small>' : ''}</span><b>${S.hidePrices ? '' : o.incl ? S.eur(o.incl) : 'gratis'}</b></label>`).join('');
         document.querySelectorAll('input[name=ship]').forEach((r) => (r.onchange = () => { shipping = r.value; S.store.set('ap-ship', shipping); load(); }));
         const pk = /^pickup/.test(t.shipping_id || '');
-        $('#payOpts').hidden = !pk;
+        $('#payOpts').hidden = !pk || S.hidePrices;
         if (!pk) payMethod = 'online';
         document.querySelectorAll('input[name=paym]').forEach((r) => { r.checked = r.value === payMethod; r.onchange = () => { payMethod = r.value; load(); }; });
-        if (payMethod === 'at_pickup') $('#pay').textContent = `Bestelling plaatsen · ${S.eur(t.total_incl)}`;
+        if (payMethod === 'at_pickup' && !S.hidePrices) $('#pay').textContent = `Bestelling plaatsen · ${S.eur(t.total_incl)}`;
         const pl = document.querySelector('.pay-logos');
-        if (pl) { if (!pl.dataset.orig) pl.dataset.orig = pl.innerHTML; pl.innerHTML = payMethod === 'at_pickup' ? '<span>Betalen bij afhaling: cash of Payconiq</span>' : pl.dataset.orig; }
+        if (pl) { if (!pl.dataset.orig) pl.dataset.orig = pl.innerHTML; pl.innerHTML = S.hidePrices ? '<span>Je betaalt pas na onze bevestiging van prijs en levering</span>' : payMethod === 'at_pickup' ? '<span>Betalen bij afhaling: cash of Payconiq</span>' : pl.dataset.orig; }
       } catch (e) {
         $('#err').innerHTML = `${S.esc(e.message)} <a class="accent" href="index.html#winkelmand">Winkelmand aanpassen</a>`;
         $('#pay').disabled = true;

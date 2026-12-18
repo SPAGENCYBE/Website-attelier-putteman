@@ -458,3 +458,6 @@ main .hero .mockup-bottom { font-size: 15px; }
 }
 #producten, #browse { scroll-margin-top: 90px; }
 @media (max-width: 640px) { .hero-actions .btn + .btn, .hero-actions a + a { display: none; } }
+
+/* prijzen tijdelijk verborgen (HIDE_PRICES in shop.js) */
+.no-prices .live-price, .no-prices .np-hide { display: none !important; }

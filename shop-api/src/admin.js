@@ -113,7 +113,7 @@ function edit(i){cur=i;const p=CAT.products[i];
     +'<div><label>Max. tekens</label><input type="number" data-f2="'+j+'" data-fk="max" value="'+f.max+'"></div><div><label>Meerprijs (€)</label><input type="number" step="0.01" data-f2="'+j+'" data-fk="extra" value="'+f.extra+'"></div></div>'
     +'<label>Hulptekst</label><input data-f2="'+j+'" data-fk="help" value="'+esc(f.help)+'"><p><button class="del" data-rmf="'+j+'">Verwijder veld</button></p></div>').join('')
   +'<button class="sec" id="addf">+ Personalisatieveld toevoegen</button>'
-  +'<h3>Live ontwerper</h3><p class="muted" style="font-size:13px">Klanten ontwerpen dit artikel zelf op een voorbeeld. Sjabloon: tshirt, hoodie, mok, draagtas of pet. Kleuren: kleurnaam = hexcode (dezelfde namen als bij de keuze "Kleur"). Laat leeg om de ontwerper uit te zetten.</p>'
+  +'<h3>Live ontwerper</h3><p class="muted" style="font-size:13px">Klanten ontwerpen dit artikel zelf op een voorbeeld. Sjabloon: tshirt, hoodie, mok, draagtas, pet of boxer. Kleuren: kleurnaam = hexcode (dezelfde namen als bij de keuze "Kleur"). Laat leeg om de ontwerper uit te zetten.</p>'
   +'<label>Ontwerper (instellingen)</label><textarea rows="8" id="pdesign" style="font-family:monospace;font-size:12px">'+esc(p.designer?JSON.stringify(p.designer,null,1):'')+'</textarea>'
   +'<p class="row"><button class="del" id="pdel">Product verwijderen</button><span><span id="pmsg"></span> <button id="psave2">Opslaan</button></span></p></div>';
   const P=()=>CAT.products[cur];

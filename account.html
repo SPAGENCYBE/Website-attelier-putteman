@@ -144,8 +144,8 @@
         const { orders } = await S.api('/api/account/orders');
         $('#orders').innerHTML = orders.length ? orders.map((o, i) => `<div class="order-card">
           <div class="top"><strong>${S.esc(o.id)} · ${new Date(o.created_at).toLocaleDateString('nl-BE')}</strong><span class="badge ${['ready_pickup','shipped'].includes(o.status) ? 'hot' : ''}">${S.esc(o.status_label)}</span></div>
-          <ul>${o.lines.map((l) => `<li>${l.proof ? `<img src="${S.esc(l.proof)}" alt="Ontwerp" style="float:right;width:72px;height:72px;object-fit:contain;border-radius:10px;background:#f3efe6;margin-left:10px">` : ''}${l.amount} × ${S.esc(l.title)} — ${S.eur(l.incl)}<small>${S.esc(l.summary)}</small></li>`).join('')}</ul>
-          <div class="actions"><span class="muted" style="margin-right:auto">Totaal ${S.eur(o.totals.total_incl)}</span>
+          <ul>${o.lines.map((l) => `<li>${l.proof ? `<img src="${S.esc(l.proof)}" alt="Ontwerp" style="float:right;width:72px;height:72px;object-fit:contain;border-radius:10px;background:#f3efe6;margin-left:10px">` : ''}${l.amount} × ${S.esc(l.title)}${S.hidePrices ? '' : ' — ' + S.eur(l.incl)}<small>${S.esc(l.summary)}</small></li>`).join('')}</ul>
+          <div class="actions"><span class="muted" style="margin-right:auto">${S.hidePrices ? '' : 'Totaal ' + S.eur(o.totals.total_incl)}</span>
             ${o.tracking_url ? `<a class="btn secondary small-btn" target="_blank" rel="noopener" href="${S.esc(o.tracking_url)}">Volg pakket</a>` : ''}
             <a class="btn secondary small-btn" target="_blank" href="${S.API}/api/order/${encodeURIComponent(o.id)}/invoice?t=${encodeURIComponent(o.token)}">${o.invoice_no ? 'Factuur ' + S.esc(o.invoice_no) : 'Bestelbevestiging'}</a>
             <button class="btn small-btn" data-re="${i}">Opnieuw bestellen</button></div></div>`).join('')

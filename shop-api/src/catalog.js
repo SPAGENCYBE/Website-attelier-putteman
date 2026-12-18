@@ -145,7 +145,7 @@ export const SEED = {
 };
 
 const SLUG = /^[a-z0-9-]{2,60}$/;
-export const TEMPLATES = ['tshirt', 'hoodie', 'mok', 'draagtas', 'pet'];
+export const TEMPLATES = ['tshirt', 'hoodie', 'mok', 'draagtas', 'pet', 'boxer'];
 export const FONTS = ['Inter', 'Playfair Display', 'Bebas Neue', 'Pacifico', 'Caveat'];
 const HEX = /^#[0-9a-f]{6}$/i;
 
