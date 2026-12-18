@@ -109,7 +109,8 @@
     },
     boxer: {
       // boxershort: bedrukking op de tailleband (zoals onze Reuzendrager-boxers); tweede kleur = band in 2D
-      sides: { front: [157.8, 99.8, 184.4, 18.44] }, // band = 35 mm hoog, bedrukking max. 20 mm
+      sides: { front: [157.8, 99.8, 184.4, 18.44] },
+      text: { font: 'Bebas Neue', size: 0.155 }, // starttekst even groot als de voorbeeldfoto's (± 16 mm hoog) // band = 35 mm hoog, bedrukking max. 20 mm
       cm: { front: [20, 2.0] }, // maximale drukzone op de band in cm (breedte x hoogte)
       photo: { front: { src: '../img/mockup/boxer-voor.webp', zone: [0.3362, 0.1828, 0.3224, 0.0368] } },
       draw(side, [c, band]) {
@@ -365,7 +366,8 @@
         const bw = mc.measureText(s.text.value).width, bh = s.text.size * w;
         let k = 1;
         if (bw > w * 0.96) k = Math.min(k, (w * 0.94) / bw);
-        if (bh > h * 0.9) k = Math.min(k, (h * 0.85) / bh);
+        const hc = f.id === 'Bebas Neue' ? 1.35 : 1; // Bebas: hoofdletters vullen maar ± 70% van de lettergrootte
+        if (bh > h * 0.9 * hc) k = Math.min(k, (h * 0.85 * hc) / bh);
         if (k < 1) { s.text.size = Math.max(0.03, s.text.size * k); if (t) t.setAttribute('font-size', s.text.size * w); syncSize(); }
       }
       root.querySelectorAll('[data-side]').forEach((b) => b.classList.toggle('on', b.dataset.side === st.side));
@@ -697,7 +699,7 @@
         ti.oninput = () => {
           const v = ti.value;
           if (!v.trim()) { delete s.text; }
-          else { const [, , zw0, zh0] = zone(); s.text = s.text || { font: 'Inter', color: autoInk(), auto: true, size: zh0 < zw0 * 0.25 ? 0.6 * (zh0 / zw0) : 0.16 * Math.min(1, (zh0 / zw0) * 1.25), x: 0.5, y: s.image ? 0.2 : (zh0 < zw0 ? 0.5 : 0.35) }; s.text.value = v; }
+          else { const [, , zw0, zh0] = zone(); const TT = TEMPLATES[d.template].text; s.text = s.text || { font: (TT && TT.font) || 'Inter', color: autoInk(), auto: true, size: TT ? TT.size : zh0 < zw0 * 0.25 ? 0.6 * (zh0 / zw0) : 0.16 * Math.min(1, (zh0 / zw0) * 1.25), x: 0.5, y: s.image ? 0.2 : (zh0 < zw0 ? 0.5 : 0.35) }; s.text.value = v; }
           sel = 'text';
           panel.querySelector('.cnt').textContent = `${v.length}/${tf.max}`;
           markOpts(); drawStage(); ctx.onChange();
