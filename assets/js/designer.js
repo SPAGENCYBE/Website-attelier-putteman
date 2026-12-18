@@ -110,7 +110,8 @@
     boxer: {
       // boxershort: bedrukking op de tailleband (zoals onze Reuzendrager-boxers); tweede kleur = band in 2D
       sides: { front: [157.8, 99.8, 184.4, 18.44] },
-      text: { font: 'Bebas Neue', size: 0.155 }, // starttekst even groot als de voorbeeldfoto's (± 16 mm hoog) // band = 35 mm hoog, bedrukking max. 20 mm
+      text: { font: 'Bebas Neue', size: 0.155 },
+      fixedHeight: true, // tekst en logo altijd precies zo hoog als de drukzone (2 cm); grootte niet aanpasbaar // band = 35 mm hoog, bedrukking max. 20 mm
       cm: { front: [20, 2.0] }, // maximale drukzone op de band in cm (breedte x hoogte)
       photo: { front: { src: '../img/mockup/boxer-voor.webp', zone: [0.3362, 0.1828, 0.3224, 0.0368] } },
       draw(side, [c, band]) {
@@ -284,7 +285,10 @@
       const f = FONTS.find((x) => x.id === s.text.font) || FONTS[0];
       g.font = `${f.weight} ${s.text.size * w}px "${f.id}"`;
       g.fillStyle = s.text.color; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(s.text.value, x0 + s.text.x * w, y0 + s.text.y * h);
+      let ty = y0 + s.text.y * h;
+      if (s.text.vc) { g.textBaseline = 'alphabetic'; const m = g.measureText(s.text.value); ty += ((m.actualBoundingBoxAscent || 0) - (m.actualBoundingBoxDescent || 0)) / 2; } // glyphs precies centreren
+      const sx = s.text.vc && s.text.sx && s.text.sx < 1 ? s.text.sx : 1;
+      g.save(); g.translate(x0 + s.text.x * w, ty); g.scale(sx, 1); g.fillText(s.text.value, 0, 0); g.restore();
     }
     g.restore();
   }
@@ -298,9 +302,9 @@
     if (sd.image) { const w = sd.image.scale * z[2] * k; out.image = [w, w / (sd.image.ar || 1)]; }
     if (sd.text && sd.text.value && sd.text.value.trim()) {
       const f = FONTS.find((x) => x.id === sd.text.font) || FONTS[0], m = (sizesCm.c = sizesCm.c || document.createElement('canvas').getContext('2d'));
-      m.font = `${f.weight} ${sd.text.size * z[2]}px "${f.id}"`;
-      const mt = m.measureText(sd.text.value), hh = (mt.actualBoundingBoxAscent || sd.text.size * z[2] * 0.72) + (mt.actualBoundingBoxDescent || 0);
-      out.text = [mt.width * k, hh * k];
+      m.font = `${f.weight} 100px "${f.id}"`; // meten op 100px (kleine maten worden afgerond) en dan schalen
+      const px = sd.text.size * z[2], mt = m.measureText(sd.text.value), hh = ((mt.actualBoundingBoxAscent || 72) + (mt.actualBoundingBoxDescent || 0)) * (px / 100);
+      out.text = [mt.width * (px / 100) * (sd.text.vc && sd.text.sx ? Math.min(1, sd.text.sx) : 1) * k, hh * k];
     }
     return out;
   }
@@ -334,12 +338,26 @@
         <div class="dz-hint">Sleep je tekst of afbeelding om ze te verplaatsen</div></div>
       <div class="dz-panel"></div>`;
     const svg = root.querySelector('.dz-svg'), panel = root.querySelector('.dz-panel'), photoCv = root.querySelector('.dz-photo');
-    const PH = TEMPLATES[d.template].photo || null;
+    const PH = TEMPLATES[d.template].photo || null, FIXH = !!TEMPLATES[d.template].fixedHeight;
     let view3d = null, mode = '2d', paintQueued = false;
 
     function drawStage() {
       const [x0, y0, w, h] = zone();
-      const s = cur();
+      const s = cur(), FIX = !!TEMPLATES[d.template].fixedHeight;
+      let fixBase = null;
+      if (FIX && s.image) { s.image.scale = Math.min(1, (h * (s.image.ar || 1)) / w); s.image.y = 0.5; }
+      if (FIX && s.text && s.text.value && s.text.value.trim()) {
+        // tekst altijd exact de hoogte van de drukzone; alleen te lange tekst wordt smaller gemaakt
+        const f = FONTS.find((x) => x.id === s.text.font) || FONTS[0], mc = (drawStage.mc = drawStage.mc || document.createElement('canvas').getContext('2d'));
+        mc.font = `${f.weight} 100px "${f.id}"`;
+        const fl = (drawStage.fl = drawStage.fl || {});
+        if (document.fonts && !fl[f.id]) fl[f.id] = document.fonts.load(mc.font).then(() => { drawStage(); queuePhoto(); }).catch(() => {});
+        const mt = mc.measureText(s.text.value), gh = (mt.actualBoundingBoxAscent || 72) + (mt.actualBoundingBoxDescent || 0);
+        const px = (100 * h) / gh, tw = (mt.width * px) / 100;
+        // te lange tekst blijft 2 cm hoog, maar wordt smaller gezet (letters horizontaal samengedrukt)
+        s.text.size = px / w; s.text.y = 0.5; s.text.vc = true; s.text.sx = tw > w * 0.98 ? (w * 0.98) / tw : 1; s.text.x = 0.5;
+        fixBase = y0 + h / 2 + (((mt.actualBoundingBoxAscent || 72) - (mt.actualBoundingBoxDescent || 0)) / 2) * (px / 100);
+      }
       let inner = TEMPLATES[d.template].draw(st.side in TEMPLATES[d.template].sides ? st.side : 'front', colors());
       inner += `<clipPath id="apdZone"><rect x="${x0}" y="${y0}" width="${w}" height="${h}"/></clipPath>
         <rect class="dz-zone" x="${x0}" y="${y0}" width="${w}" height="${h}" rx="4"/>
@@ -353,14 +371,14 @@
       }
       if (s.text && s.text.value) {
         const f = FONTS.find((x) => x.id === s.text.font) || FONTS[0];
-        inner += `<text class="dz-el${sel === 'text' ? ' on' : ''}" data-el="text" x="${x0 + s.text.x * w}" y="${y0 + s.text.y * h}" text-anchor="middle" dominant-baseline="central"
-          font-family="&quot;${esc(f.id)}&quot;, sans-serif" font-weight="${f.weight}" font-size="${s.text.size * w}" fill="${esc(s.text.color)}">${esc(s.text.value)}</text>`;
+        inner += `<text class="dz-el${sel === 'text' ? ' on' : ''}" data-el="text" x="${x0 + s.text.x * w}" y="${fixBase != null ? fixBase : y0 + s.text.y * h}" text-anchor="middle" dominant-baseline="${fixBase != null ? 'alphabetic' : 'central'}"
+          font-family="&quot;${esc(f.id)}&quot;, sans-serif" font-weight="${f.weight}" font-size="${s.text.size * w}"${s.text.sx && s.text.sx < 1 && fixBase != null ? ` textLength="${w * 0.98}" lengthAdjust="spacingAndGlyphs"` : ''} fill="${esc(s.text.color)}">${esc(s.text.value)}</text>`;
       }
       inner += '</g>';
       svg.innerHTML = inner;
       // tekst die breder is dan de drukzone automatisch verkleinen
       const t = svg.querySelector('text[data-el="text"]');
-      if (s.text && s.text.value) {
+      if (s.text && s.text.value && !FIX) {
         const f = FONTS.find((x) => x.id === s.text.font) || FONTS[0], mc = (drawStage.mc = drawStage.mc || document.createElement('canvas').getContext('2d'));
         mc.font = `${f.weight} ${s.text.size * w}px "${f.id}"`;
         const bw = mc.measureText(s.text.value).width, bh = s.text.size * w;
@@ -618,7 +636,7 @@
 
     // afmetingen zelf typen (cm)
     function dimsHtml(el, show) {
-      const T = TEMPLATES[d.template]; if (!T.cm) return '';
+      const T = TEMPLATES[d.template]; if (!T.cm || T.fixedHeight) return '';
       return `<div class="dz-dims" data-dims="${el}"${show ? '' : ' hidden'}><span>Afmeting</span>
         <label>B <input type="number" inputmode="decimal" step="0.1" min="0.5" data-dim="w" aria-label="Breedte in cm"></label><i>×</i>
         <label>H <input type="number" inputmode="decimal" step="0.1" min="0.5" data-dim="h" aria-label="Hoogte in cm"></label><span>cm</span></div>`;
@@ -666,10 +684,10 @@
           <input type="text" id="dzText" maxlength="${tf.max}" placeholder="${esc(tf.help || 'Typ hier je tekst')}" value="${esc(s.text ? s.text.value : '')}" autocomplete="off">
           <div class="dz-fonts">${FONTS.map((f) => `<button type="button" class="opt dz-font" data-font="${esc(f.id)}" style="font-family:'${esc(f.id)}';font-weight:${f.weight}">${esc(f.label)}</button>`).join('')}</div>
           <div class="dz-row"><div class="dz-inks">${INK.map((c) => `<button type="button" class="dz-ink" data-ink="${c}" style="background:${c}" aria-label="Tekstkleur ${c}"></button>`).join('')}</div>
-            <label class="dz-range">Grootte <input type="range" id="dzSize" min="3" max="50" value="${Math.round((s.text ? s.text.size : 0.16) * 100)}"></label></div>
+            ${FIXH ? `<small class="muted">Wordt altijd ${(TEMPLATES[d.template].cm.front[1] * 10).toFixed(0)} mm hoog gedrukt</small>` : ''}<label class="dz-range"${FIXH ? ' hidden' : ''}>Grootte <input type="range" id="dzSize" min="3" max="50" value="${Math.round((s.text ? s.text.size : 0.16) * 100)}"></label></div>
           ${dimsHtml('text', !!(s.text && s.text.value))}</div>` : ''}
         ${imf ? `<div class="dz-block"><div class="opt-label"><span>${esc(imf.label)}${imf.required ? ' *' : ''}${extra(imf)}</span>${s.image ? '<button type="button" class="link-btn" id="dzImgRm">Verwijderen</button>' : ''}</div>
-          ${s.image ? `<label class="dz-range">Grootte <input type="range" id="dzScale" min="10" max="100" value="${Math.round(s.image.scale * 100)}"></label>${dimsHtml('image', true)}` : ''}
+          ${s.image ? `<label class="dz-range"${FIXH ? ' hidden' : ''}>Grootte <input type="range" id="dzScale" min="10" max="100" value="${Math.round(s.image.scale * 100)}"></label>${dimsHtml('image', true)}` : ''}
           <label class="drop"><span class="thumb" ${s.image && s.image.preview ? `style="background-image:url('${esc(s.image.preview)}')"` : ''}>${s.image ? (s.image.preview ? '' : '✓') : '＋'}</span>
             <span class="t"><b>${s.image ? esc(s.image.name) : 'Afbeelding opladen'}</b><small>JPG of PNG (PDF kan ook, dan zie je geen voorbeeld)</small></span>
             <input type="file" id="dzFile" accept="image/jpeg,image/png,application/pdf"></label></div>` : ''}
