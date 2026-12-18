@@ -254,4 +254,42 @@ assert.match(r.text, /Beheer \| Atelier Putteman/);
 r = await call('POST', '/api/auth/register', { email: 'k@test.be', password: 'geheim123' });
 assert.ok(r.data.token, JSON.stringify(r.data));
 
+// 10. prijs op aanvraag + betaallink
+{
+  env.PRICE_REQUEST = '1';
+  const m0 = mails.length;
+  let x = await call('POST', '/api/checkout', { items: [shirt], shipping: 'ship', customer, address, accept_terms: true, return_url: 'https://www.atelier-putteman.be/bedankt.html' });
+  assert.equal(x.status, 200, JSON.stringify(x.data));
+  assert.match(x.data.checkout_url, /bedankt\.html\?order=/);
+  const rid = x.data.order_id;
+  let ro = JSON.parse(kv.get(`order:${rid}`));
+  assert.equal(ro.status, 'request');
+  assert.equal(mails.length, m0 + 2);
+  assert.doesNotMatch(mails[m0].html, /€/); // klant krijgt geen prijzen
+  x = await call('GET', `/api/order/${rid}?t=${ro.token}`);
+  assert.equal(x.data.request, true);
+  x = await call('POST', '/api/admin/quote', { order: rid, lines: [1, 2] }, A);
+  assert.match(x.data.error, /elke regel/);
+  x = await call('POST', '/api/admin/quote', { order: rid, lines: [30], shipping: 5, note: 'Klaar op vrijdag' }, A);
+  assert.equal(x.status, 200, JSON.stringify(x.data));
+  assert.equal(x.data.via, 'mollie');
+  assert.equal(x.data.total_incl, 35);
+  assert.equal(payment.amount.value, '35.00');
+  ro = JSON.parse(kv.get(`order:${rid}`));
+  assert.equal(ro.status, 'awaiting_payment');
+  assert.match(mails[mails.length - 1].html, /mollie\.test\/pay/);
+  assert.match(mails[mails.length - 1].html, /Klaar op vrijdag/);
+  x = await call('GET', `/api/order/${rid}?t=${ro.token}`);
+  assert.equal(x.data.pay_url, 'https://mollie.test/pay');
+  payment.status = 'paid';
+  const f3 = new FormData(); f3.append('id', payment.id);
+  await worker.fetch(new Request('https://api.test/api/mollie/webhook', { method: 'POST', body: f3 }), env);
+  ro = JSON.parse(kv.get(`order:${rid}`));
+  assert.equal(ro.status, 'paid');
+  assert.ok(ro.invoice_no);
+  x = await call('POST', '/api/admin/quote', { order: rid, lines: [30], shipping: 5 }, A);
+  assert.match(x.data.error, /Al betaald/);
+  delete env.PRICE_REQUEST;
+}
+
 console.log('Alle tests geslaagd ✓');

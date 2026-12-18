@@ -20,7 +20,7 @@ import { getCatalog, saveCatalog, publicCatalog, priceLine } from './catalog.js'
 import { orderTotals, shippingOptions, round2, vatRate, isExempt } from './pricing.js';
 import { getDiscounts, saveDiscounts, resolveDiscount, countUse } from './discounts.js';
 import * as mollie from './mollie.js';
-import { notifyPaid, notifyStatus, notifyNewTransfer, notifyNewPickup } from './mail.js';
+import { notifyPaid, notifyStatus, notifyNewTransfer, notifyNewPickup, notifyNewRequest, notifyPayLink } from './mail.js';
 import { adminPage } from './admin.js';
 import * as accounts from './accounts.js';
 import { invoiceHtml } from './invoice.js';
@@ -243,6 +243,17 @@ async function handleCheckout(req, env) {
   const thanksUrl = `${thanksBase(env, body.return_url)}?order=${id}&t=${order.token}`;
   const mode = paymentMode(env);
 
+  // prijs op aanvraag: geen betaling nu, wij bevestigen de prijs en sturen een betaallink
+  if (env.PRICE_REQUEST === '1') {
+    order.status = 'request';
+    order.payment = { method: 'request', pay_at_pickup_wanted: body.pay_method === 'at_pickup' };
+    order.history[0].status = order.status;
+    await saveOrder(env, order);
+    await registerOrder(env, order, d, auth);
+    await notifyNewRequest(env, order).catch(() => {});
+    return json({ order_id: id, checkout_url: thanksUrl });
+  }
+
   // betalen bij afhaling (cash of Payconiq): enkel bij een afhaaloptie
   if (body.pay_method === 'at_pickup' && /^pickup/.test(order.totals.shipping_id || '') && env.PAY_AT_PICKUP !== '0') {
     order.status = 'awaiting_pickup_payment';
@@ -309,7 +320,7 @@ async function handleMollieWebhook(req, env) {
   const order = await getOrder(env, payment.metadata && payment.metadata.orderId);
   if (!order || order.payment_id !== payment.id) return new Response('ok');
   if (payment.status === 'paid' && !order.paid_at) {
-    if (String(payment.amount.value) !== order.totals.total_incl.toFixed(2)) {
+    if (String(payment.amount.value) !== Number(order.totals.total_incl).toFixed(2)) {
       order.status = 'amount_mismatch';
       order.history.push({ at: new Date().toISOString(), status: 'amount_mismatch' });
       await saveOrder(env, order);
@@ -325,7 +336,7 @@ async function handleMollieWebhook(req, env) {
 }
 
 const STATUS_NL = {
-  awaiting_payment: 'Wacht op betaling', awaiting_transfer: 'Wacht op overschrijving', awaiting_pickup_payment: 'Betalen bij afhaling', paid: 'Betaald',
+  request: 'Aanvraag – prijs volgt', awaiting_payment: 'Wacht op betaling', awaiting_transfer: 'Wacht op overschrijving', awaiting_pickup_payment: 'Betalen bij afhaling', paid: 'Betaald',
   in_production: 'In productie', ready_pickup: 'Klaar om af te halen', shipped: 'Verzonden', completed: 'Afgerond',
   amount_mismatch: 'In behandeling', payment_canceled: 'Betaling geannuleerd', payment_expired: 'Betaling verlopen',
   payment_failed: 'Betaling mislukt', cancelled: 'Geannuleerd',
@@ -340,6 +351,8 @@ async function handleOrderStatus(env, id, url) {
     id: order.id, status: order.status, status_label: STATUS_NL[order.status] || order.status,
     payment: order.status === 'awaiting_transfer' ? { ...order.payment, amount: order.totals.total_incl } : undefined,
     pay_at_pickup: !!(order.payment && order.payment.method === 'at_pickup' && !order.paid_at),
+    request: order.status === 'request',
+    pay_url: !order.paid_at && order.status === 'awaiting_payment' && order.pay_url ? order.pay_url : null,
     tracking_url: order.tracking_url || null, totals: order.totals, lines: publicLines(order),
   });
 }
@@ -414,10 +427,70 @@ async function adminOrders(env) {
         proof: l.proof ? await fileUrl(env, l.proof.key) : null,
         personalization: await Promise.all((l.personalization || []).map(async (x) => (x.type === 'image' ? { ...x, url: await fileUrl(env, x.key) } : x))),
       }))),
-      total_incl: o.totals.total_incl,
+      total_incl: o.totals.total_incl, shipping_incl: o.totals.shipping_incl, discount_incl: o.totals.discount_incl || 0,
+      pay_url: !o.paid_at && o.pay_url ? o.pay_url : null, request: o.status === 'request',
     });
   }
   return json({ orders });
+}
+
+/** Prijs bevestigen voor een aanvraag (of opnieuw een betaallink sturen): regelprijzen + verzending aanpassen,
+ *  Mollie-betaallink maken en de klant mailen. Lukt Mollie niet, dan krijgt de klant de overschrijvingsgegevens. */
+async function adminQuote(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const order = await getOrder(env, b.order);
+  if (!order) return json({ error: 'Bestelling niet gevonden' }, 404);
+  if (order.paid_at) return json({ error: 'Al betaald' }, 400);
+  if (!['request', 'awaiting_payment', 'awaiting_transfer', 'payment_canceled', 'payment_expired', 'payment_failed'].includes(order.status)) return json({ error: 'Voor deze bestelling kan geen betaallink meer gemaakt worden' }, 400);
+  const prices = Array.isArray(b.lines) ? b.lines : [];
+  if (prices.length !== order.lines.length) return json({ error: 'Geef een prijs voor elke regel' }, 400);
+  const rate = vatRate(env);
+  for (let i = 0; i < order.lines.length; i++) {
+    const v = round2(Number(prices[i]));
+    if (!Number.isFinite(v) || v < 0 || v > 100000) return json({ error: `Ongeldige prijs op regel ${i + 1}` }, 400);
+    const l = order.lines[i];
+    l.incl = v; l.unit_incl = round2(v / l.amount); l.excl = round2(v / (1 + rate)); l.unit_excl = round2(l.unit_incl / (1 + rate));
+  }
+  const ship = round2(Number(b.shipping));
+  const t = order.totals;
+  const disc = t.discount_incl ? { code: t.discount_code, amount: t.discount_incl, label: t.discount_label } : null;
+  const nt = orderTotals(order.lines, env, t.shipping_id, disc);
+  if (Number.isFinite(ship) && ship >= 0 && ship !== nt.shipping_incl) {
+    const diff = round2(ship - nt.shipping_incl);
+    nt.shipping_incl = ship; nt.shipping_excl = round2(ship / (1 + rate));
+    nt.total_incl = round2(nt.total_incl + diff);
+    nt.vat = round2(nt.total_incl - nt.total_incl / (1 + rate));
+  }
+  if (!(nt.total_incl > 0)) return json({ error: 'Het totaal moet groter zijn dan € 0' }, 400);
+  order.totals = nt;
+  const now = new Date().toISOString();
+  const thanksUrl = `${thanksBase(env, '')}?order=${order.id}&t=${order.token}`;
+  let via = 'mollie';
+  try {
+    const payment = await mollie.createPayment(env, {
+      amount: nt.total_incl,
+      description: `${env.SHOP_NAME || 'Atelier Putteman'} bestelling ${order.id}`,
+      redirectUrl: thanksUrl,
+      webhookUrl: `${env.WORKER_URL}/api/mollie/webhook`,
+      metadata: { orderId: order.id },
+      email: order.customer.email,
+    });
+    order.payment_id = payment.id;
+    order.pay_url = payment._links.checkout.href;
+    order.payment = { ...(order.payment || {}), method: 'mollie' };
+    order.status = 'awaiting_payment';
+  } catch (e) {
+    console.error('mollie', e);
+    via = 'transfer';
+    order.payment = { method: 'transfer', iban: env.BANK_IBAN || '', bic: env.BANK_BIC || '', name: env.BANK_NAME || 'CS Group CommV', reference: (order.payment && order.payment.reference) || structuredReference() };
+    order.pay_url = null;
+    order.status = 'awaiting_transfer';
+  }
+  order.quoted_at = now;
+  order.history.push({ at: now, status: order.status + ' (prijs bevestigd)' });
+  await saveOrder(env, order);
+  if (b.notify !== false) await notifyPayLink(env, order, String(b.note || '').slice(0, 1000)).catch((e) => console.error('mail', e));
+  return json({ ok: true, status: order.status, via, total_incl: nt.total_incl, pay_url: order.pay_url || null });
 }
 
 const ADMIN_STATUSES = ['paid', 'in_production', 'ready_pickup', 'shipped', 'completed', 'cancelled'];
@@ -466,6 +539,7 @@ async function handleAdmin(req, env, url, p) {
   if (!isAdmin(env, req, url)) return json({ error: 'Geen toegang' }, 403);
   if (p === '/api/admin/orders' && req.method === 'GET') return adminOrders(env);
   if (p === '/api/admin/status' && req.method === 'POST') return adminSetStatus(req, env);
+  if (p === '/api/admin/quote' && req.method === 'POST') return adminQuote(req, env);
   if (p === '/api/admin/catalog' && req.method === 'GET') return json(await getCatalog(env));
   if (p === '/api/admin/catalog' && req.method === 'PUT') {
     try { return json({ ok: true, catalog: await saveCatalog(env, await req.json()) }); } catch (e) { return json({ error: e.message }, 400); }

@@ -40,6 +40,7 @@ def head(title, desc, robots="index, follow", canonical=None):
   <meta name="robots" content="{robots}">
   <meta name="theme-color" content="#393a2e">
   <meta name="ap-shop-api" content="{API}">
+  <meta name="ap-price-request" content="{'1' if CFG.get('price_request') else '0'}">
   {f'<link rel="canonical" href="https://www.atelier-putteman.be/{"" if canonical == "index.html" else canonical}">' if canonical else ''}
   <link rel="icon" href="assets/icons/favicon.ico" type="image/x-icon">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
@@ -176,7 +177,7 @@ page("index.html",
         <ol class="steps">
           <li><b>Kies je artikel</b><span>T-shirt, hoodie of mok, in de kleur en maat die je wil.</span></li>
           <li><b>Ontwerp het zelf</b><span>Typ je tekst, kies een lettertype en kleur, laad je logo of foto op en sleep alles op zijn plaats. Je ziet het meteen, van elke kant.</span></li>
-          <li><b>Betaal veilig</b><span>Met Bancontact, Payconiq, kredietkaart of je bankapp.</span></li>
+          <li><b>Betaal veilig</b><span>Via overschrijving: je krijgt de gegevens meteen na je bestelling.</span></li>
           <li><b>Wij maken het</b><span>We kijken je ontwerp na, maken je artikel met zorg en versturen het. Of je haalt het af in Wieze.</span></li>
         </ol>
       </div>
@@ -287,7 +288,7 @@ page("afrekenen.html", "Afrekenen | Atelier Putteman", "Rond je bestelling bij A
      '''  <main class="page-wrap">
     <div class="container">
       <h1>Afrekenen<span class="accent">.</span></h1>
-      <p class="lead">Nog even je gegevens, dan betaal je veilig via Mollie.</p>
+      <p class="lead">Nog even je gegevens, daarna krijg je de gegevens voor je overschrijving.</p>
       <div id="empty" class="panel" hidden><p>Je winkelmand is leeg.</p><p style="margin-top:14px"><a class="btn" href="index.html#producten">Naar de webshop</a></p></div>
       <form class="co-grid" id="co" novalidate hidden>
         <div>
@@ -327,18 +328,18 @@ page("afrekenen.html", "Afrekenen | Atelier Putteman", "Rond je bestelling bij A
         <aside class="panel summary">
           <h3>Overzicht</h3>
           <ul class="sum-lines" id="lines"></ul>
-          <div class="code-row"><input id="dcode" placeholder="Kortingscode" autocomplete="off" aria-label="Kortingscode"><button type="button" class="btn secondary" id="dapply">Toepassen</button></div>
-          <div class="small" id="dmsg" aria-live="polite"></div>
-          <div class="sum-row"><span>Subtotaal</span><span id="sub">–</span></div>
+          <div class="np-hide code-row"><input id="dcode" placeholder="Kortingscode" autocomplete="off" aria-label="Kortingscode"><button type="button" class="btn secondary" id="dapply">Toepassen</button></div>
+          <div class="np-hide small" id="dmsg" aria-live="polite"></div>
+          <div class="np-hide sum-row"><span>Subtotaal</span><span id="sub">–</span></div>
           <div class="sum-row disc" id="discRow" hidden><span id="discLabel">Korting</span><span id="disc"></span></div>
-          <div class="sum-row" style="margin-top:6px"><span id="shipLabel">Verzending</span><span id="ship">–</span></div>
-          <div class="sum-row total" style="margin:14px 0"><span>Totaal</span><span id="tot">–</span></div>
-          <p class="muted small" id="vatNote"></p>
+          <div class="np-hide sum-row" style="margin-top:6px"><span id="shipLabel">Verzending</span><span id="ship">–</span></div>
+          <div class="np-hide sum-row total" style="margin:14px 0"><span>Totaal</span><span id="tot">–</span></div>
+          <p class="np-hide muted small" id="vatNote"></p>
           <label class="check" style="margin-top:14px" id="saveWrap" hidden><input type="checkbox" id="save_details" checked> Gegevens bewaren in mijn account</label>
           <label class="check" style="margin-top:12px"><input type="checkbox" id="terms"> <span>Ik ga akkoord met de <a href="algemene-voorwaarden.html" target="_blank">algemene voorwaarden</a> en weet dat gepersonaliseerde artikelen niet geruild of teruggestuurd kunnen worden.</span></label>
           <div class="err-msg" id="err" style="margin-top:12px" aria-live="assertive"></div>
-          <button class="btn pay-btn" id="pay" type="submit">Betalen</button>
-          <div class="pay-logos"><span>Bancontact</span><span>Payconiq</span><span>Visa / Mastercard</span><span>KBC / Belfius</span></div>
+          <button class="btn pay-btn" id="pay" type="submit">Bestelling plaatsen</button>
+          <div class="pay-logos"><span>Betalen via overschrijving</span></div>
         </aside>
       </form>
     </div>
@@ -375,7 +376,7 @@ page("afrekenen.html", "Afrekenen | Atelier Putteman", "Rond je bestelling bij A
       try {
         quote = await S.api('/api/quote', { json: { items: items.map(S.toItem), shipping, discount_code: code } });
         $('#err').textContent = '';
-        $('#lines').innerHTML = quote.lines.map((l, i) => `<li><strong>${l.amount} × ${S.esc(l.title)}</strong><span>${S.eur(l.incl)}</span><small>${S.esc(S.lineSummary(items[i]))}</small></li>`).join('');
+        $('#lines').innerHTML = quote.lines.map((l, i) => `<li><strong>${l.amount} × ${S.esc(l.title)}</strong><span>${S.hidePrices ? '' : S.eur(l.incl)}</span><small>${S.esc(S.lineSummary(items[i]))}</small></li>`).join('');
         const t = quote.totals;
         $('#sub').textContent = S.eur(t.subtotal_incl ?? (t.total_incl - t.shipping_incl));
         $('#discRow').hidden = !t.discount_incl;
@@ -387,17 +388,17 @@ page("afrekenen.html", "Afrekenen | Atelier Putteman", "Rond je bestelling bij A
         $('#shipLabel').textContent = t.shipping_label;
         $('#ship').textContent = t.shipping_incl ? S.eur(t.shipping_incl) : 'gratis';
         $('#tot').textContent = S.eur(t.total_incl);
-        $('#pay').textContent = `Betalen · ${S.eur(t.total_incl)}`;
+        $('#pay').textContent = S.hidePrices ? 'Bestelaanvraag versturen' : `Bestelling plaatsen · ${S.eur(t.total_incl)}`;
         $('#vatNote').textContent = t.vat_exempt ? 'Bijzondere vrijstellingsregeling kleine ondernemingen: er wordt geen btw aangerekend.' : `Inclusief ${S.eur(t.vat)} btw.`;
-        $('#shipOpts').innerHTML = quote.shipping_options.map((o) => `<label class="radio-card"><input type="radio" name="ship" value="${o.id}" ${o.id === t.shipping_id ? 'checked' : ''}><span><b>${S.esc(o.label)}</b>${/^pickup/.test(o.id) ? '<br><small class="muted">We laten je weten wanneer je bestelling klaarligt.</small>' : ''}</span><b>${o.incl ? S.eur(o.incl) : 'gratis'}</b></label>`).join('');
+        $('#shipOpts').innerHTML = quote.shipping_options.map((o) => `<label class="radio-card"><input type="radio" name="ship" value="${o.id}" ${o.id === t.shipping_id ? 'checked' : ''}><span><b>${S.esc(o.label)}</b>${/^pickup/.test(o.id) ? '<br><small class="muted">We laten je weten wanneer je bestelling klaarligt.</small>' : ''}</span><b>${S.hidePrices ? '' : o.incl ? S.eur(o.incl) : 'gratis'}</b></label>`).join('');
         document.querySelectorAll('input[name=ship]').forEach((r) => (r.onchange = () => { shipping = r.value; S.store.set('ap-ship', shipping); load(); }));
         const pk = /^pickup/.test(t.shipping_id || '');
-        $('#payOpts').hidden = !pk;
+        $('#payOpts').hidden = !pk || S.hidePrices;
         if (!pk) payMethod = 'online';
         document.querySelectorAll('input[name=paym]').forEach((r) => { r.checked = r.value === payMethod; r.onchange = () => { payMethod = r.value; load(); }; });
-        if (payMethod === 'at_pickup') $('#pay').textContent = `Bestelling plaatsen · ${S.eur(t.total_incl)}`;
+        if (payMethod === 'at_pickup' && !S.hidePrices) $('#pay').textContent = `Bestelling plaatsen · ${S.eur(t.total_incl)}`;
         const pl = document.querySelector('.pay-logos');
-        if (pl) { if (!pl.dataset.orig) pl.dataset.orig = pl.innerHTML; pl.innerHTML = payMethod === 'at_pickup' ? '<span>Betalen bij afhaling: cash of Payconiq</span>' : pl.dataset.orig; }
+        if (pl) { if (!pl.dataset.orig) pl.dataset.orig = pl.innerHTML; pl.innerHTML = S.hidePrices ? '<span>Je betaalt pas na onze bevestiging van prijs en levering</span>' : payMethod === 'at_pickup' ? '<span>Betalen bij afhaling: cash of Payconiq</span>' : pl.dataset.orig; }
       } catch (e) {
         $('#err').innerHTML = `${S.esc(e.message)} <a class="accent" href="index.html#winkelmand">Winkelmand aanpassen</a>`;
         $('#pay').disabled = true;
@@ -444,15 +445,28 @@ page("bedankt.html", "Bedankt | Atelier Putteman", "Je bestelling bij Atelier Pu
     const S = window.APShop, q = new URLSearchParams(location.search), id = q.get('order'), t = q.get('t');
     const lead = document.getElementById('tLead'), body = document.getElementById('tBody');
     if (!id || !t) { lead.textContent = 'We hebben geen bestelling gevonden.'; return; }
-    const lines = (o) => `<div class="panel"><ul class="sum-lines">${o.lines.map((l) => `<li>${l.proof ? `<img src="${S.esc(l.proof)}" alt="Ontwerp" style="grid-column:1/-1;width:100%;max-width:420px;border-radius:14px;background:#f3efe6">` : ''}<strong>${l.amount} × ${S.esc(l.title)}</strong><span>${S.eur(l.incl)}</span><small>${S.esc(l.summary)}</small></li>`).join('')}</ul>
-      ${o.totals.discount_incl ? `<div class="sum-row"><span>${S.esc(o.totals.discount_label)}</span><span>− ${S.eur(o.totals.discount_incl)}</span></div>` : ''}
+    const lines = (o) => `<div class="panel"><ul class="sum-lines">${o.lines.map((l) => `<li>${l.proof ? `<img src="${S.esc(l.proof)}" alt="Ontwerp" style="grid-column:1/-1;width:100%;max-width:420px;border-radius:14px;background:#f3efe6">` : ''}<strong>${l.amount} × ${S.esc(l.title)}</strong><span>${(o.status === 'request') ? '' : S.eur(l.incl)}</span><small>${S.esc(l.summary)}</small></li>`).join('')}</ul>
+      ${(o.status === 'request') ? '' : `${o.totals.discount_incl ? `<div class="sum-row"><span>${S.esc(o.totals.discount_label)}</span><span>− ${S.eur(o.totals.discount_incl)}</span></div>` : ''}
       <div class="sum-row"><span>${S.esc(o.totals.shipping_label)}</span><span>${o.totals.shipping_incl ? S.eur(o.totals.shipping_incl) : 'gratis'}</span></div>
-      <div class="sum-row total" style="margin-top:10px"><span>Totaal</span><span>${S.eur(o.totals.total_incl)}</span></div>
+      <div class="sum-row total" style="margin-top:10px"><span>Totaal</span><span>${S.eur(o.totals.total_incl)}</span></div>`}
       <p style="margin-top:16px"><a class="accent" target="_blank" href="${S.API}/api/order/${encodeURIComponent(id)}/invoice?t=${encodeURIComponent(t)}">Bestelbevestiging / factuur bekijken</a></p></div>`;
     for (let i = 0; i < 10; i++) {
       let o;
       try { o = await S.api(`/api/order/${encodeURIComponent(id)}?t=${encodeURIComponent(t)}`); }
       catch { lead.textContent = 'We konden je bestelling niet ophalen. Je krijgt een bevestiging per mail.'; return; }
+      if (o.request) {
+        S.setCart([]);
+        document.getElementById('tTitle').innerHTML = 'Bedankt voor je <span class="accent">aanvraag.</span>';
+        lead.textContent = `Aanvraagnummer ${o.id}. We bekijken je aanvraag en mailen je zo snel mogelijk de prijs, met een link om veilig online te betalen. Je betaalt pas na onze bevestiging.`;
+        body.innerHTML = lines(o).replace(/<p style="margin-top:16px">.*?<\/p>/s, '');
+        return;
+      }
+      if (o.pay_url) {
+        lead.innerHTML = `Bestelnummer ${S.esc(o.id)}. Je betaling is nog niet binnen. <a class="btn" style="margin-top:14px" href="${S.esc(o.pay_url)}">Betaal ${S.eur(o.totals.total_incl)} online</a>`;
+        body.innerHTML = lines(o);
+        if (i < 9) { await new Promise((r) => setTimeout(r, 2000)); continue; }
+        return;
+      }
       if (o.pay_at_pickup) {
         S.setCart([]);
         lead.textContent = `Bestelnummer ${o.id}. Je betaalt ${S.eur(o.totals.total_incl)} bij het afhalen, cash of met Payconiq. We laten je weten wanneer alles klaarligt.`;
@@ -586,8 +600,8 @@ page("account.html", "Mijn account | Atelier Putteman", "Je bestellingen, factur
         const { orders } = await S.api('/api/account/orders');
         $('#orders').innerHTML = orders.length ? orders.map((o, i) => `<div class="order-card">
           <div class="top"><strong>${S.esc(o.id)} · ${new Date(o.created_at).toLocaleDateString('nl-BE')}</strong><span class="badge ${['ready_pickup','shipped'].includes(o.status) ? 'hot' : ''}">${S.esc(o.status_label)}</span></div>
-          <ul>${o.lines.map((l) => `<li>${l.proof ? `<img src="${S.esc(l.proof)}" alt="Ontwerp" style="float:right;width:72px;height:72px;object-fit:contain;border-radius:10px;background:#f3efe6;margin-left:10px">` : ''}${l.amount} × ${S.esc(l.title)} — ${S.eur(l.incl)}<small>${S.esc(l.summary)}</small></li>`).join('')}</ul>
-          <div class="actions"><span class="muted" style="margin-right:auto">Totaal ${S.eur(o.totals.total_incl)}</span>
+          <ul>${o.lines.map((l) => `<li>${l.proof ? `<img src="${S.esc(l.proof)}" alt="Ontwerp" style="float:right;width:72px;height:72px;object-fit:contain;border-radius:10px;background:#f3efe6;margin-left:10px">` : ''}${l.amount} × ${S.esc(l.title)}${(o.status === 'request') ? '' : ' — ' + S.eur(l.incl)}<small>${S.esc(l.summary)}</small></li>`).join('')}</ul>
+          <div class="actions"><span class="muted" style="margin-right:auto">${(o.status === 'request') ? '' : 'Totaal ' + S.eur(o.totals.total_incl)}</span>
             ${o.tracking_url ? `<a class="btn secondary small-btn" target="_blank" rel="noopener" href="${S.esc(o.tracking_url)}">Volg pakket</a>` : ''}
             <a class="btn secondary small-btn" target="_blank" href="${S.API}/api/order/${encodeURIComponent(o.id)}/invoice?t=${encodeURIComponent(o.token)}">${o.invoice_no ? 'Factuur ' + S.esc(o.invoice_no) : 'Bestelbevestiging'}</a>
             <button class="btn small-btn" data-re="${i}">Opnieuw bestellen</button></div></div>`).join('')

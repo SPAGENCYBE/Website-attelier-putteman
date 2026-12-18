@@ -109,3 +109,35 @@ export async function notifyNewTransfer(env, order) {
       `<p>${esc(order.address.first_name)} ${esc(order.address.last_name)} — ${esc(order.customer.email)}<br>Mededeling: <b>${esc(p.reference)}</b></p>${table(order, true)}`);
   }
 }
+
+/** Nieuwe aanvraag (prijs op aanvraag): klant krijgt een ontvangstbevestiging zonder prijzen. */
+export async function notifyNewRequest(env, order) {
+  if (!mailEnabled(env)) return;
+  const pickup = /^pickup/.test(order.totals.shipping_id || '');
+  const rows = order.lines.map((l) => `<li><b>${l.amount} × ${esc(l.title)}</b>${l.summary ? `<br><small>${esc(l.summary)}</small>` : ''}</li>`).join('');
+  await send(env, order.customer.email, `We hebben je aanvraag ${order.id} goed ontvangen`,
+    `<p>Hallo ${esc(order.address.first_name)},</p><p>Bedankt voor je aanvraag <b>${esc(order.id)}</b>. We bekijken alles en mailen je zo snel mogelijk de prijs, samen met een link om veilig online te betalen.</p>
+     <ul>${rows}</ul><p>${pickup ? `Je koos voor <b>${esc(order.totals.shipping_label)}</b>.` : `Verzenden naar: ${addr(order.address)}`}</p>
+     <p>Je betaalt pas na onze bevestiging.</p><p>${esc(shop(env))}</p>`);
+  if (env.OWNER_EMAIL) {
+    await send(env, env.OWNER_EMAIL, `Nieuwe aanvraag ${order.id} — prijs bevestigen in /admin`,
+      `<p>${esc(order.address.first_name)} ${esc(order.address.last_name)} — ${esc(order.customer.email)}${order.customer.phone ? ' — ' + esc(order.customer.phone) : ''}</p>
+       <p>Ga naar <a href="${esc(env.WORKER_URL)}/admin">de beheerpagina</a>, vul de prijs in en klik op <b>Prijs bevestigen + betaallink sturen</b>.</p>${table(order, true)}`);
+  }
+}
+
+/** Prijs bevestigd: klant krijgt de prijs en de betaallink (of overschrijvingsgegevens). */
+export async function notifyPayLink(env, order, note) {
+  if (!mailEnabled(env)) return;
+  const pickup = /^pickup/.test(order.totals.shipping_id || '');
+  const amount = eur(order.totals.total_incl);
+  const p = order.payment || {};
+  const how = order.pay_url
+    ? `<p style="margin:22px 0"><a href="${esc(order.pay_url)}" style="background:#ffa239;color:#1f2016;padding:14px 26px;border-radius:999px;text-decoration:none;font-weight:bold">Betaal ${amount} online</a></p><p><small>Bancontact, Payconiq, kredietkaart of je bank-app. Werkt de knop niet? Kopieer deze link: ${esc(order.pay_url)}</small></p>`
+    : `<p>Schrijf <b>${amount}</b> over naar <b>${esc(p.iban)}</b>${p.bic ? ` (BIC ${esc(p.bic)})` : ''}, op naam van ${esc(p.name)}, met mededeling <b>${esc(p.reference)}</b>.</p>`;
+  await send(env, order.customer.email, `Je bestelling ${order.id}: prijs ${amount}`,
+    `<p>Hallo ${esc(order.address.first_name)},</p><p>We hebben je aanvraag <b>${esc(order.id)}</b> bekeken. Dit is de prijs:</p>${table(order, false)}
+     ${note ? `<p>${esc(note).replace(/\n/g, '<br>')}</p>` : ''}${how}
+     ${pickup ? '<p>Liever cash of met Payconiq betalen bij het afhalen? Antwoord dan gewoon op deze mail.</p>' : ''}
+     <p>Zodra je betaling binnen is, gaan we aan de slag.</p><p>${esc(shop(env))}</p>`);
+}

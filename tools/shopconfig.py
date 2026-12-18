@@ -150,6 +150,7 @@ SITE_URL = {q("https://" + d)}
 {"ASSET_BASE = " + q(c["asset_base"]) + "   # foto's in de beheerpagina (tot de site live staat)" + chr(10) if c.get("asset_base") else ""}WORKER_URL = {q(worker_url(c))}
 ALLOWED_ORIGINS = {q(f"https://{d},https://{bare}")}
 PAYMENT_MODE = {q(c.get("payment_mode", "mollie"))}          # "mollie", "transfer" (overschrijving) of "test" (niets betalen)
+PRICE_REQUEST = {q("1" if c.get("price_request") else "0")}   # "1" = prijzen verborgen: klanten sturen een aanvraag, jij bevestigt de prijs + betaallink
 SHIPPING_EUR = {q(c.get("shipping_eur", 6.95))}
 FREE_SHIPPING_FROM = {q(c.get("free_shipping_from", 0))}
 PICKUP_LABEL = {q(pickup)}   # leeg = geen afhaaloptie

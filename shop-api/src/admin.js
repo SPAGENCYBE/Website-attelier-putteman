@@ -20,7 +20,7 @@ main{max-width:1100px;margin:0 auto;padding:22px}.muted{color:var(--m)}
 .row{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
 .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;background:#555}
 .b-paid{background:#a35b00}.b-in_production{background:#6b5a12}.b-ready_pickup,.b-shipped{background:#1f6b3a}.b-completed{background:#3d4a3a}
-.b-awaiting_payment,.b-payment_canceled,.b-payment_expired,.b-payment_failed,.b-cancelled{background:#4a4a44}.b-awaiting_transfer,.b-awaiting_pickup_payment{background:#7a4a00}.b-amount_mismatch{background:#7f1d1d}
+.b-awaiting_payment,.b-payment_canceled,.b-payment_expired,.b-payment_failed,.b-cancelled{background:#4a4a44}.b-awaiting_transfer,.b-awaiting_pickup_payment,.b-request{background:#7a4a00}.quote{border:1px dashed var(--l);border-radius:12px;padding:12px;margin:10px 0}.quote .qr{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:4px 0}.quote input{width:110px;text-align:right}.quote textarea{width:100%;min-height:54px;margin-top:6px}.b-amount_mismatch{background:#7f1d1d}
 button,.btn{background:var(--o);color:var(--d);border:0;border-radius:10px;padding:9px 14px;font-weight:800;cursor:pointer;font-size:14px;text-decoration:none;display:inline-block}
 button.sec{background:transparent;color:var(--w);border:1px solid var(--l)}button.del{background:#7f1d1d;color:#fff}
 ul.lines{margin:10px 0;padding-left:18px}ul.lines li{margin:6px 0}.pers{color:var(--b);font-size:14px}
@@ -64,7 +64,7 @@ const FLT=[['todo','Te doen'],['all','Alles'],['open','Niet betaald']];let flt='
 const NEXT={awaiting_pickup_payment:[['in_production','In productie']],paid:[['in_production','In productie']],in_production:[['ready_pickup','Klaar om af te halen'],['shipped','Verzonden']],ready_pickup:[['completed','Afgehaald']],shipped:[['completed','Afgerond']]};
 function renderOrders(){
   $('#ofilter').innerHTML=FLT.map(([k,l])=>'<button class="tab '+(k===flt?'on':'')+'" data-f="'+k+'">'+l+'</button>').join('');
-  const todo=o=>['paid','in_production','ready_pickup','awaiting_transfer','awaiting_pickup_payment','amount_mismatch'].includes(o.status);
+  const todo=o=>['request','paid','in_production','ready_pickup','awaiting_transfer','awaiting_pickup_payment','amount_mismatch'].includes(o.status);
   const list=ORDERS.filter(o=>flt==='all'||(flt==='todo'?todo(o):o.status.startsWith('awaiting')||o.status.startsWith('payment_')));
   $('#oinfo').textContent=list.length+' bestelling(en)';
   $('#olist').innerHTML=list.map(o=>{
@@ -76,11 +76,19 @@ function renderOrders(){
       +'<div class="pers">'+(l.personalization||[]).map(x=>x.type==='image'?'<a href="'+esc(x.url)+'" target="_blank" style="color:inherit">'+(/\\.(jpg|png)$/.test(x.key)?'<img src="'+esc(x.url)+'">':'')+esc(x.label)+': '+esc(x.name)+' ⤓</a>':esc(x.label)+': <b>“'+esc(x.value)+'”</b>').join('<br>')+(l.design?'<div class="muted" style="font-size:13px">'+Object.entries(l.design.sides).map(([k,d])=>esc(({front:'Voorkant',back:'Achterkant'})[k]||k)+': '+(d.text?'tekst in '+esc(d.text.font)+' <span style="display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:middle;background:'+esc(d.text.color)+'"></span> '+esc(d.text.color)+(d.text.cm?' · <b>'+esc(d.text.cm.join(' × ').replace(/\\./g,','))+' cm</b>':''):'')+(d.image?(d.text?' + ':'')+'afbeelding'+(d.image.cm?' <b>'+esc(d.image.cm.join(' × ').replace(/\\./g,','))+' cm</b>':''):'')).join(' · ')+'</div>':'')+'</div><div style="clear:both"></div></li>').join('')+'</ul>'
     +(o.remarks?'<p class="pers">Opmerking: '+esc(o.remarks)+'</p>':'')
     +'<div class="row"><span>'+(o.invoice_no?'<a class="btn sec" style="background:transparent;color:var(--w);border:1px solid var(--l)" target="_blank" href="/api/order/'+esc(o.id)+'/invoice?t='+esc(o.token)+'">Factuur '+esc(o.invoice_no)+'</a>':'<a class="muted" target="_blank" href="/api/order/'+esc(o.id)+'/invoice?t='+esc(o.token)+'">Bestelbevestiging</a>')+'</span><span>'
-    +(o.status==='awaiting_transfer'?'<button data-id="'+esc(o.id)+'" data-s="paid">Betaling ontvangen</button> ':'')
+    +(((o.request||/^(awaiting_payment|awaiting_transfer|payment_)/.test(o.status))&&!o.paid&&!o.pay_at_pickup)?'<div class="quote" data-q="'+esc(o.id)+'"><b>'+(o.request?'Prijs bevestigen':'Prijs aanpassen / nieuwe betaallink')+'</b>'+o.lines.map((l,i)=>'<div class="qr"><span>'+l.amount+' × '+esc(l.title)+'</span><span>€ <input type="number" step="0.01" min="0" data-ql="'+i+'" value="'+Number(l.incl).toFixed(2)+'"></span></div>').join('')+'<div class="qr"><span>'+esc(o.shipping||'Verzending')+'</span><span>€ <input type="number" step="0.01" min="0" data-qs value="'+Number(o.shipping_incl||0).toFixed(2)+'"></span></div>'+(o.discount_incl?'<div class="qr muted"><span>Korting</span><span>− '+eur(o.discount_incl)+'</span></div>':'')+'<textarea data-qn placeholder="Optioneel: extra uitleg voor de klant (bv. levertijd)"></textarea>'+(o.pay_url?'<div class="muted" style="font-size:13px">Huidige betaallink: <a style="color:inherit" target="_blank" href="'+esc(o.pay_url)+'">openen</a></div>':'')+'<div class="qr"><span class="muted" data-qt></span><button data-quote="'+esc(o.id)+'">'+(o.request?'Prijs bevestigen + betaallink sturen':'Nieuwe betaallink sturen')+'</button></div></div>':'')
+    +(o.status==='awaiting_transfer'||o.status==='awaiting_payment'?'<button data-id="'+esc(o.id)+'" data-s="paid">'+(o.status==='awaiting_payment'?'Betaald (cash / Payconiq / overschrijving)':'Betaling ontvangen')+'</button> ':'')
+    +(o.request?'<button data-id="'+esc(o.id)+'" data-s="cancelled">Annuleren</button> ':'')
     +nx.map(([s,l])=>'<button data-id="'+esc(o.id)+'" data-s="'+s+'">'+(s==='completed'&&o.pay_at_pickup&&!o.paid?'Afgehaald + betaald':l)+'</button> ').join('')+'</span></div></div>';}).join('');
 }
-async function loadOrders(){try{ORDERS=(await api('/api/admin/orders')).orders;renderOrders();}catch(e){$('#oinfo').textContent=e.message;}}
+async function loadOrders(){try{ORDERS=(await api('/api/admin/orders')).orders;renderOrders();document.querySelectorAll('.quote').forEach(qTotal);}catch(e){$('#oinfo').textContent=e.message;}}
+document.addEventListener('input',e=>{const q=e.target.closest&&e.target.closest('.quote');if(q)qTotal(q);});
+function qTotal(q){const o=ORDERS.find(x=>x.id===q.dataset.q);let t=0;q.querySelectorAll('[data-ql]').forEach(i=>t+=Number(i.value)||0);t+=Number(q.querySelector('[data-qs]').value)||0;t-=o?o.discount_incl||0:0;q.querySelector('[data-qt]').textContent='Totaal: '+eur(Math.max(0,t));}
 document.addEventListener('click',async e=>{
+  const qid=e.target.dataset&&e.target.dataset.quote;
+  if(qid){const q=e.target.closest('.quote');const lines=[...q.querySelectorAll('[data-ql]')].map(i=>Number(i.value));const shipping=Number(q.querySelector('[data-qs]').value);
+    if(!confirm('Prijs bevestigen voor '+qid+'? De klant krijgt een mail met de prijs en de betaallink.'))return;
+    e.target.disabled=true;try{const r=await api('/api/admin/quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({order:qid,lines,shipping,note:q.querySelector('[data-qn]').value})});alert(r.via==='mollie'?'Verstuurd: de klant kreeg een betaallink van '+eur(r.total_incl)+'.':'Mollie lukte (nog) niet. De klant kreeg de gegevens voor een overschrijving van '+eur(r.total_incl)+'.');}catch(err){alert(err.message);}loadOrders();return;}
   const f=e.target.dataset&&e.target.dataset.f;if(f){flt=f;renderOrders();return;}
   const id=e.target.dataset&&e.target.dataset.id,s=e.target.dataset&&e.target.dataset.s;if(!id||!s)return;
   let tracking='';if(s==='shipped'){tracking=prompt('Track & trace-link (mag leeg blijven):','')||'';}

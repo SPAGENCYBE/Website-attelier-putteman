@@ -2,8 +2,8 @@
 (() => {
   const API = ((document.querySelector('meta[name="ap-shop-api"]') || {}).content || '').replace(/\/$/, '');
   // Prijzen tijdelijk verborgen: klanten sturen een bestelaanvraag, de prijs bevestigen we per mail.
-  // Weer tonen? Zet dit op false.
-  const HIDE_PRICES = true;
+  // Weer tonen? Zet "price_request" op false in shop.config.json en bouw opnieuw.
+  const HIDE_PRICES = ((document.querySelector('meta[name="ap-price-request"]') || {}).content || '1') === '1';
   if (HIDE_PRICES) document.documentElement.classList.add('no-prices');
   const CART_KEY = 'ap-cart';
   const TOKEN_KEY = 'ap-token';

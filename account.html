@@ -8,6 +8,7 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#393a2e">
   <meta name="ap-shop-api" content="https://putteman-shop-api.spreclamebureau.workers.dev">
+  <meta name="ap-price-request" content="1">
   
   <link rel="icon" href="assets/icons/favicon.ico" type="image/x-icon">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
@@ -17,10 +18,10 @@
   <meta property="og:title" content="Mijn account | Atelier Putteman">
   <meta property="og:description" content="Je bestellingen, facturen en gegevens bij Atelier Putteman.">
   <meta property="og:image" content="https://www.atelier-putteman.be/assets/img/shop/tshirt-mockup.jpg">
-  <link rel="stylesheet" href="assets/css/fonts.css?v=eeb23e49">
-  <link rel="stylesheet" href="assets/css/style.css?v=eeb23e49">
-  <link rel="stylesheet" href="assets/css/shop.css?v=eeb23e49">
-  <link rel="stylesheet" href="assets/css/theme.css?v=eeb23e49">
+  <link rel="stylesheet" href="assets/css/fonts.css?v=38e17949">
+  <link rel="stylesheet" href="assets/css/style.css?v=38e17949">
+  <link rel="stylesheet" href="assets/css/shop.css?v=38e17949">
+  <link rel="stylesheet" href="assets/css/theme.css?v=38e17949">
 </head>
 <body>
   <div class="grain"></div>
@@ -85,9 +86,9 @@
       <span><a href="index.html#producten">Producten</a> · <a href="algemene-voorwaarden.html">Algemene voorwaarden</a> · <a href="privacyverklaring.html">Privacy</a> · <a href="mailto:info@atelier-putteman.be">info@atelier-putteman.be</a></span>
     </div>
   </footer>
-  <script src="assets/js/demo-catalog.js?v=eeb23e49"></script>
-  <script src="assets/js/designer.js?v=eeb23e49"></script>
-  <script src="assets/js/shop.js?v=eeb23e49"></script>
+  <script src="assets/js/demo-catalog.js?v=38e17949"></script>
+  <script src="assets/js/designer.js?v=38e17949"></script>
+  <script src="assets/js/shop.js?v=38e17949"></script>
   <script>
   (() => {
     const S = window.APShop, $ = (s) => document.querySelector(s);
@@ -144,8 +145,8 @@
         const { orders } = await S.api('/api/account/orders');
         $('#orders').innerHTML = orders.length ? orders.map((o, i) => `<div class="order-card">
           <div class="top"><strong>${S.esc(o.id)} · ${new Date(o.created_at).toLocaleDateString('nl-BE')}</strong><span class="badge ${['ready_pickup','shipped'].includes(o.status) ? 'hot' : ''}">${S.esc(o.status_label)}</span></div>
-          <ul>${o.lines.map((l) => `<li>${l.proof ? `<img src="${S.esc(l.proof)}" alt="Ontwerp" style="float:right;width:72px;height:72px;object-fit:contain;border-radius:10px;background:#f3efe6;margin-left:10px">` : ''}${l.amount} × ${S.esc(l.title)}${S.hidePrices ? '' : ' — ' + S.eur(l.incl)}<small>${S.esc(l.summary)}</small></li>`).join('')}</ul>
-          <div class="actions"><span class="muted" style="margin-right:auto">${S.hidePrices ? '' : 'Totaal ' + S.eur(o.totals.total_incl)}</span>
+          <ul>${o.lines.map((l) => `<li>${l.proof ? `<img src="${S.esc(l.proof)}" alt="Ontwerp" style="float:right;width:72px;height:72px;object-fit:contain;border-radius:10px;background:#f3efe6;margin-left:10px">` : ''}${l.amount} × ${S.esc(l.title)}${(o.status === 'request') ? '' : ' — ' + S.eur(l.incl)}<small>${S.esc(l.summary)}</small></li>`).join('')}</ul>
+          <div class="actions"><span class="muted" style="margin-right:auto">${(o.status === 'request') ? '' : 'Totaal ' + S.eur(o.totals.total_incl)}</span>
             ${o.tracking_url ? `<a class="btn secondary small-btn" target="_blank" rel="noopener" href="${S.esc(o.tracking_url)}">Volg pakket</a>` : ''}
             <a class="btn secondary small-btn" target="_blank" href="${S.API}/api/order/${encodeURIComponent(o.id)}/invoice?t=${encodeURIComponent(o.token)}">${o.invoice_no ? 'Factuur ' + S.esc(o.invoice_no) : 'Bestelbevestiging'}</a>
             <button class="btn small-btn" data-re="${i}">Opnieuw bestellen</button></div></div>`).join('')

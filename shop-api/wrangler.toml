@@ -12,7 +12,8 @@ ORDER_PREFIX = "AP"
 SITE_URL = "https://www.atelier-putteman.be"
 WORKER_URL = "https://putteman-shop-api.spreclamebureau.workers.dev"
 ALLOWED_ORIGINS = "https://www.atelier-putteman.be,https://atelier-putteman.be"
-PAYMENT_MODE = "transfer"          # "mollie", "transfer" (overschrijving) of "test" (niets betalen)
+PAYMENT_MODE = "mollie"          # "mollie", "transfer" (overschrijving) of "test" (niets betalen)
+PRICE_REQUEST = "1"   # "1" = prijzen verborgen: klanten sturen een aanvraag, jij bevestigt de prijs + betaallink
 SHIPPING_EUR = "6.95"
 FREE_SHIPPING_FROM = "60"
 PICKUP_LABEL = "Afhalen in Wieze (na afspraak)"   # leeg = geen afhaaloptie
