@@ -692,7 +692,7 @@
           <label class="drop"><span class="thumb" ${s.image && s.image.preview ? `style="background-image:url('${esc(s.image.preview)}')"` : ''}>${s.image ? (s.image.preview ? '' : '✓') : '＋'}</span>
             <span class="t"><b>${s.image ? esc(s.image.name) : 'Afbeelding opladen'}</b><small>JPG of PNG (PDF kan ook, dan zie je geen voorbeeld)</small></span>
             <input type="file" id="dzFile" accept="image/jpeg,image/png,application/pdf"></label></div>` : ''}
-        <div class="dz-tools"><span class="dz-cm"></span><button type="button" class="link-btn" id="dzCenter">Centreren</button></div>`;
+        <div class="dz-tools"${FIXH ? ' hidden' : ''}><span class="dz-cm"></span><button type="button" class="link-btn" id="dzCenter">Centreren</button></div>`;
       // templates
       panel.querySelectorAll('.dz-tpl').forEach((b) => {
         const cv = b.querySelector('canvas'), t = tplOf(b.dataset.tpl);
