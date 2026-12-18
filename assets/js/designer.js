@@ -111,7 +111,7 @@
       // boxershort: bedrukking op de tailleband (zoals onze Reuzendrager-boxers); tweede kleur = band in 2D
       sides: { front: [157.8, 99.8, 184.4, 18.44] },
       text: { font: 'Bebas Neue', size: 0.155 },
-      fixedHeight: true, // tekst en logo altijd precies zo hoog als de drukzone (2 cm); grootte niet aanpasbaar // band = 35 mm hoog, bedrukking max. 20 mm
+      fixedHeight: true, fonts: ['Bebas Neue'], // enkel lettertype Sport // tekst en logo altijd precies zo hoog als de drukzone (2 cm); grootte niet aanpasbaar // band = 35 mm hoog, bedrukking max. 20 mm
       cm: { front: [20, 2.0] }, // maximale drukzone op de band in cm (breedte x hoogte)
       photo: { front: { src: '../img/mockup/boxer-voor.webp', zone: [0.3362, 0.1828, 0.3224, 0.0368] } },
       draw(side, [c, band]) {
@@ -682,7 +682,7 @@
       panel.innerHTML = `${sideExtra}${tplHtml}
         ${tf ? `<div class="dz-block"><div class="opt-label"><span>Tekst${d.sides.length > 1 ? ' — ' + esc(sc.label.toLowerCase()) : ''}${extra(tf)}</span><small class="cnt">${(s.text && s.text.value || '').length}/${tf.max}</small></div>
           <input type="text" id="dzText" maxlength="${tf.max}" placeholder="${esc(tf.help || 'Typ hier je tekst')}" value="${esc(s.text ? s.text.value : '')}" autocomplete="off">
-          <div class="dz-fonts">${FONTS.map((f) => `<button type="button" class="opt dz-font" data-font="${esc(f.id)}" style="font-family:'${esc(f.id)}';font-weight:${f.weight}">${esc(f.label)}</button>`).join('')}</div>
+          <div class="dz-fonts"${(TEMPLATES[d.template].fonts || []).length === 1 ? ' hidden' : ''}>${FONTS.filter((f) => !TEMPLATES[d.template].fonts || TEMPLATES[d.template].fonts.includes(f.id)).map((f) => `<button type="button" class="opt dz-font" data-font="${esc(f.id)}" style="font-family:'${esc(f.id)}';font-weight:${f.weight}">${esc(f.label)}</button>`).join('')}</div>
           <div class="dz-row"><div class="dz-inks">${INK.map((c) => `<button type="button" class="dz-ink" data-ink="${c}" style="background:${c}" aria-label="Tekstkleur ${c}"></button>`).join('')}</div>
             ${FIXH ? `<small class="muted">Wordt altijd ${(TEMPLATES[d.template].cm.front[1] * 10).toFixed(0)} mm hoog gedrukt</small>` : ''}<label class="dz-range"${FIXH ? ' hidden' : ''}>Grootte <input type="range" id="dzSize" min="3" max="50" value="${Math.round((s.text ? s.text.size : 0.16) * 100)}"></label></div>
           ${dimsHtml('text', !!(s.text && s.text.value))}</div>` : ''}
