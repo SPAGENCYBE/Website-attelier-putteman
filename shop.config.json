@@ -41,5 +41,5 @@
     "<strong>Wieze (Lebbeke)</strong>": "<strong>Wieze of Dendermonde (Oude Vest 120)</strong>",
     "<p>Veilig online via Mollie: Bancontact, Payconiq, Visa, Mastercard en de apps van KBC en Belfius.</p>": "<p>Via overschrijving: na je bestelling zie je meteen het rekeningnummer en de gestructureerde mededeling, en je krijgt ze ook per mail. Kom je afhalen in Wieze of Dendermonde? Dan kan je ook ter plaatse betalen, cash of met Payconiq.</p>"
   },
-  "price_request": true
+  "price_request": false
 }
