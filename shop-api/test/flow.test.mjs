@@ -256,7 +256,8 @@ assert.ok(r.data.token, JSON.stringify(r.data));
 
 // 10. prijs op aanvraag + betaallink
 {
-  env.PRICE_REQUEST = '1';
+  const c0 = (await call('GET', '/api/admin/catalog', null, A)).data;
+  await call('PUT', '/api/admin/catalog', { ...c0, price_mode: 'request' }, A);
   const m0 = mails.length;
   let x = await call('POST', '/api/checkout', { items: [shirt], shipping: 'ship', customer, address, accept_terms: true, return_url: 'https://www.atelier-putteman.be/bedankt.html' });
   assert.equal(x.status, 200, JSON.stringify(x.data));
@@ -289,7 +290,48 @@ assert.ok(r.data.token, JSON.stringify(r.data));
   assert.ok(ro.invoice_no);
   x = await call('POST', '/api/admin/quote', { order: rid, lines: [30], shipping: 5 }, A);
   assert.match(x.data.error, /Al betaald/);
-  delete env.PRICE_REQUEST;
+  await call('PUT', '/api/admin/catalog', { ...c0, price_mode: 'visible' }, A);
+}
+
+// 11. prijs op aanvraag per product en voor de hele shop (instelling in beheer)
+{
+  let c = await call('GET', '/api/admin/catalog', null, A);
+  assert.equal(c.data.price_mode, 'visible');
+  const cat = c.data;
+  cat.products.find((x) => x.slug === shirt.slug).price_request = true;
+  let x = await call('PUT', '/api/admin/catalog', cat, A);
+  assert.equal(x.status, 200, JSON.stringify(x.data));
+  x = await call('GET', '/api/products');
+  assert.equal(x.data.price_request_all, false);
+  assert.equal(x.data.products.find((p) => p.slug === shirt.slug).price_request, true);
+  x = await call('POST', '/api/quote', { items: [shirt] });
+  assert.equal(x.data.price_request, true);
+  const other = { slug: 'mok-skyline-wieze', qty: 1 };
+  x = await call('POST', '/api/quote', { items: [other] });
+  assert.equal(x.data.price_request, false);
+  x = await call('POST', '/api/checkout', { items: [other, shirt], shipping: 'ship', customer, address, accept_terms: true, return_url: 'https://www.atelier-putteman.be/bedankt.html' });
+  assert.equal(JSON.parse(kv.get(`order:${x.data.order_id}`)).status, 'request');
+  cat.products.find((x) => x.slug === shirt.slug).price_request = false;
+  cat.price_mode = 'request';
+  x = await call('PUT', '/api/admin/catalog', cat, A);
+  x = await call('POST', '/api/quote', { items: [other] });
+  assert.equal(x.data.price_request, true);
+  assert.equal((await call('GET', '/api/products')).data.price_request_all, true);
+  cat.price_mode = 'visible';
+  await call('PUT', '/api/admin/catalog', cat, A);
+  x = await call('POST', '/api/quote', { items: [other] });
+  assert.equal(x.data.price_request, false);
+}
+
+// 12. Mollie (nog) niet beschikbaar: terugval op overschrijving
+{
+  const of = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (String(url) === 'https://api.mollie.com/v2/payments' ? Response.json({ detail: 'profile not verified' }, { status: 422 }) : of(url, init));
+  const x = await call('POST', '/api/checkout', { items: [{ slug: 'mok-skyline-wieze', qty: 1 }], shipping: 'ship', customer, address, accept_terms: true, return_url: 'https://www.atelier-putteman.be/bedankt.html' });
+  assert.equal(x.status, 200, JSON.stringify(x.data));
+  assert.match(x.data.checkout_url, /bedankt\.html/);
+  assert.equal(JSON.parse(kv.get(`order:${x.data.order_id}`)).status, 'awaiting_transfer');
+  globalThis.fetch = of;
 }
 
 console.log('Alle tests geslaagd ✓');

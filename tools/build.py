@@ -375,6 +375,7 @@ page("afrekenen.html", "Afrekenen | Atelier Putteman", "Rond je bestelling bij A
     async function load() {
       try {
         quote = await S.api('/api/quote', { json: { items: items.map(S.toItem), shipping, discount_code: code } });
+        S.setNoPrices(!!quote.price_request);
         $('#err').textContent = '';
         $('#lines').innerHTML = quote.lines.map((l, i) => `<li><strong>${l.amount} × ${S.esc(l.title)}</strong><span>${S.hidePrices ? '' : S.eur(l.incl)}</span><small>${S.esc(S.lineSummary(items[i]))}</small></li>`).join('');
         const t = quote.totals;

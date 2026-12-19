@@ -37,7 +37,7 @@ const shim = `<script src="assets/js/demo-catalog.js"></script>
     try {
       if (p === '/api/admin/orders') return json({ orders: state.orders });
       if (p === '/api/admin/status') { const b = JSON.parse(o.body); const or = state.orders.find((x) => x.id === b.order); if (or) { or.status = b.status; or.status_label = ({ in_production: 'In productie', ready_pickup: 'Klaar om af te halen', shipped: 'Verzonden', completed: 'Afgerond', paid: 'Betaald' })[b.status] || b.status; save(); } return json({ ok: true, status: b.status }); }
-      if (p === '/api/admin/catalog' && m === 'GET') return json(state.catalog);
+      if (p === '/api/admin/catalog' && m === 'GET') return json({ price_mode: 'request', ...state.catalog });
       if (p === '/api/admin/catalog' && m === 'PUT') { const c = JSON.parse(o.body); for (const pr of c.products) if (!(Number(pr.price) > 0)) throw new Error(pr.title + ': prijs moet groter zijn dan 0'); c.categories = [...new Set(c.products.map((x) => x.category).filter(Boolean))]; state.catalog = c; save(); return json({ ok: true, catalog: c }); }
       if (p === '/api/admin/discounts' && m === 'GET') return json({ discounts: state.discounts });
       if (p === '/api/admin/discounts' && m === 'PUT') { state.discounts = cleanDiscounts(JSON.parse(o.body).discounts); save(); return json({ ok: true, discounts: state.discounts }); }

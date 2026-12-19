@@ -461,3 +461,6 @@ main .hero .mockup-bottom { font-size: 15px; }
 
 /* prijzen tijdelijk verborgen (HIDE_PRICES in shop.js) */
 .no-prices .live-price, .no-prices .np-hide { display: none !important; }
+.price-req .live-price, .price-req .np-hide { display: none !important; }
+.req-price { font-weight: 800; font-size: 20px; color: var(--orange); display: flex; flex-direction: column; gap: 2px; }
+.req-price small { font-size: 12px; font-weight: 500; color: var(--muted); }

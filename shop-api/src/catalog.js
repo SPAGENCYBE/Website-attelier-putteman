@@ -197,6 +197,7 @@ export function cleanCatalog(input) {
       description: s(p.description, 3000),
       images: (Array.isArray(p.images) ? p.images : []).map((x) => s(x, 400)).filter((x) => /^(https:\/\/|assets\/|\/api\/pimg\/)/.test(x) || /^https?:\/\//.test(x)).slice(0, 8),
       active: p.active !== false,
+      price_request: p.price_request === true || p.price_request === 1 || p.price_request === '1',
       stock: p.stock === null || p.stock === '' || p.stock === undefined ? null : Math.max(0, Math.floor(Number(p.stock) || 0)),
       lead_time: s(p.lead_time, 60),
       max_qty: Math.min(999, Math.max(1, Math.floor(Number(p.max_qty) || 50))),
@@ -208,7 +209,14 @@ export function cleanCatalog(input) {
     };
   }).map((p, i) => ({ ...p, designer: cleanDesigner(input.products[i].designer, p.fields, p.variants) }));
   const categories = [...new Set([...(Array.isArray(input.categories) ? input.categories.map((c) => s(c, 40)).filter(Boolean) : []), ...products.map((p) => p.category).filter(Boolean)])];
-  return { categories, products };
+  const out = { categories, products };
+  if (input.price_mode === 'visible' || input.price_mode === 'request') out.price_mode = input.price_mode;
+  return out;
+}
+
+/** Alle prijzen op aanvraag? Instelling in de beheerpagina, anders de standaard uit wrangler.toml. */
+export function allPriceRequest(env, cat) {
+  return cat && cat.price_mode ? cat.price_mode === 'request' : env.PRICE_REQUEST === '1';
 }
 
 function cleanFields(list, fieldIds) {
@@ -243,7 +251,7 @@ export async function saveCatalog(env, input) {
 export async function publicCatalog(env) {
   const cat = await getCatalog(env);
   const products = cat.products.filter((p) => p.active).map((p) => ({ ...p, sold_out: p.stock !== null && p.stock <= 0 }));
-  return { categories: cat.categories.filter((c) => products.some((p) => p.category === c)), products };
+  return { categories: cat.categories.filter((c) => products.some((p) => p.category === c)), products, price_request_all: allPriceRequest(env, cat) };
 }
 
 /**

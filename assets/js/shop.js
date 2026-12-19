@@ -1,10 +1,13 @@
 /* Atelier Putteman — webshop (gedeeld door alle shoppagina's) */
 (() => {
   const API = ((document.querySelector('meta[name="ap-shop-api"]') || {}).content || '').replace(/\/$/, '');
-  // Prijzen tijdelijk verborgen: klanten sturen een bestelaanvraag, de prijs bevestigen we per mail.
-  // Weer tonen? Zet "price_request" op false in shop.config.json en bouw opnieuw.
-  const HIDE_PRICES = ((document.querySelector('meta[name="ap-price-request"]') || {}).content || '1') === '1';
-  if (HIDE_PRICES) document.documentElement.classList.add('no-prices');
+  // Prijs op aanvraag: voor de hele shop (instelling in /admin) of per product. Klanten sturen dan een
+  // aanvraag; de prijs bevestigen we per mail met een betaallink. De meta-tag is enkel de startwaarde.
+  let NP_ALL = ((document.querySelector('meta[name="ap-price-request"]') || {}).content || '1') === '1', NP_CART = false;
+  const npClass = () => document.documentElement.classList.toggle('no-prices', NP_ALL || NP_CART);
+  const setNoPrices = (b) => { NP_CART = !!b; if (!b) NP_ALL = false; npClass(); };
+  const reqP = (p) => NP_ALL || !!(p && p.price_request);
+  npClass();
   const CART_KEY = 'ap-cart';
   const TOKEN_KEY = 'ap-token';
   const $ = (s, r = document) => r.querySelector(s);
@@ -33,9 +36,9 @@
   function demoState() { try { return JSON.parse(localStorage.getItem('ap-admin-demo') || 'null'); } catch { return null; } }
   function demoCatalog() {
     const base = window.AP_DEMO_CATALOG, st = demoState();
-    if (!st || !st.catalog) return base;
+    if (!st || !st.catalog) return { ...base, price_request_all: NP_ALL };
     const products = st.catalog.products.filter((p) => p.active).map((p) => ({ ...p, sold_out: p.stock !== null && p.stock <= 0 }));
-    return { categories: [...new Set(products.map((p) => p.category).filter(Boolean))], products, settings: base.settings };
+    return { categories: [...new Set(products.map((p) => p.category).filter(Boolean))], products, settings: base.settings, price_request_all: st.catalog.price_mode ? st.catalog.price_mode === 'request' : NP_ALL };
   }
   function demoApi(path, opts) {
     const cat = demoCatalog();
@@ -58,6 +61,7 @@
         lines.push({ slug: p.slug, title: p.title, amount: it.qty, unit_incl: unit, incl: Math.round(unit * it.qty * 100) / 100, summary: '' });
       }
       const r2 = (n) => Math.round(n * 100) / 100, bd = JSON.parse(opts.body);
+      const priceReq = cat.price_request_all || lines.some((l) => { const p = cat.products.find((x) => x.slug === l.slug); return !!(p && p.price_request); });
       const sub = r2(lines.reduce((a, l) => a + l.incl, 0)), shipId = bd.shipping, code = String(bd.discount_code || '').trim().toUpperCase();
       // testversie: één voorbeeldcode, de echte codes beheer je op de beheerpagina
       let disc = 0, derr = null, dcode = null;
@@ -73,7 +77,7 @@
       }
       const opts2 = cat.settings.shipping.map((o) => ({ ...o, incl: o.id === 'ship' && (freeShip || sub - disc >= cat.settings.free_shipping_from) ? 0 : o.incl }));
       const ship = opts2.find((o) => o.id === shipId) || opts2[0];
-      return { lines, discount_error: derr, shipping_options: opts2, totals: { vat_exempt: true, vat: 0, subtotal_incl: sub, discount_incl: disc, discount_code: dcode, discount_label: dlabel, shipping_id: ship.id, shipping_label: ship.label, shipping_incl: ship.incl, total_incl: r2(sub - disc + ship.incl) } };
+      return { lines, price_request: priceReq, discount_error: derr, shipping_options: opts2, totals: { vat_exempt: true, vat: 0, subtotal_incl: sub, discount_incl: disc, discount_code: dcode, discount_label: dlabel, shipping_id: ship.id, shipping_label: ship.label, shipping_incl: ship.incl, total_incl: r2(sub - disc + ship.incl) } };
     }
     throw Object.assign(new Error(DEMO_MSG), { status: 503 });
   }
@@ -97,11 +101,11 @@
     return c;
   }
   async function catalog() {
-    if (!CATALOG) CATALOG = api('/api/products').then(boxerFix, (e) => {
+    if (!CATALOG) CATALOG = api('/api/products').catch((e) => {
       // backend (nog) niet bereikbaar: overschakelen op de testmodus
       if (!DEMO && window.AP_DEMO_CATALOG && (!e.status || e.status >= 500)) { DEMO = true; return api('/api/products'); }
       CATALOG = null; throw e;
-    });
+    }).then(boxerFix).then((c) => { if (c && typeof c.price_request_all === 'boolean') { NP_ALL = c.price_request_all; npClass(); } return c; });
     return CATALOG;
   }
 
@@ -180,7 +184,9 @@
     if (D && D.color_variant && !st.variants[D.color_variant]) { const v = p.variants.find((x) => x.name === D.color_variant); if (v && v.values[0]) st.variants[D.color_variant] = v.values[0].label; }
     for (const v of p.variants) if (!v.values.some((x) => x.label === st.variants[v.name]) && v.values.length === 1) st.variants[v.name] = v.values[0].label;
     const el = productSheet();
-    const plus = (n) => (n && !HIDE_PRICES ? `<small>+${eur(n).replace('€ ', '€')}</small>` : '');
+    const HP = reqP(p);
+    el.classList.toggle('price-req', HP);
+    const plus = (n) => (n && !HP ? `<small>+${eur(n).replace('€ ', '€')}</small>` : '');
 
     el.innerHTML = `<button class="x-btn" aria-label="Sluiten">×</button>
       <div class="pd">
@@ -198,14 +204,14 @@
           <div class="pd-meta">${p.lead_time ? `<span>Klaar in ${esc(p.lead_time)}</span>` : ''}<span>Met de hand afgewerkt</span>${p.stock !== null && p.stock > 0 && p.stock < 6 ? `<span>Nog ${p.stock} op voorraad</span>` : ''}</div>
           ${p.variants.map((v) => `<div class="opt-group" data-v="${esc(v.name)}"><div class="opt-label">${esc(v.name)}<small class="v-chosen"></small></div>
             <div class="opt-row" role="radiogroup" aria-label="${esc(v.name)}">${v.values.map((x) => `<button type="button" role="radio" class="opt" data-val="${esc(x.label)}">${esc(x.label)}${plus(x.extra)}</button>`).join('')}</div></div>`).join('')}
-          ${p.fields.filter((f) => !mapped.has(f.id)).map((f) => `<div class="field" data-f="${esc(f.id)}"><div class="opt-label"><span>${esc(f.label)}${f.required ? ' *' : ''} ${f.extra && !HIDE_PRICES ? `<small>(+${eur(f.extra)})</small>` : ''}</span>${f.type !== 'image' ? `<small class="cnt"></small>` : '<small>optioneel</small>'.replace('optioneel', f.required ? '' : 'optioneel')}</div>
+          ${p.fields.filter((f) => !mapped.has(f.id)).map((f) => `<div class="field" data-f="${esc(f.id)}"><div class="opt-label"><span>${esc(f.label)}${f.required ? ' *' : ''} ${f.extra && !HP ? `<small>(+${eur(f.extra)})</small>` : ''}</span>${f.type !== 'image' ? `<small class="cnt"></small>` : '<small>optioneel</small>'.replace('optioneel', f.required ? '' : 'optioneel')}</div>
             ${f.type === 'image'
               ? `<label class="drop"><span class="thumb">＋</span><span class="t"><b>Kies een bestand</b><small>JPG, PNG of PDF${f.help ? ' · ' + esc(f.help) : ''}</small></span><input type="file" accept="image/jpeg,image/png,application/pdf"></label>`
               : f.type === 'textarea'
                 ? `<textarea rows="3" maxlength="${f.max}" placeholder="${esc(f.help || '')}"></textarea>`
                 : `<input type="text" maxlength="${f.max}" placeholder="${esc(f.help || 'Typ hier je tekst')}" autocomplete="off">`}
             ${f.help && f.type !== 'image' ? '' : ''}</div>`).join('')}
-          <div class="live-price" aria-live="polite"></div>
+          <div class="live-price" aria-live="polite"></div>${HP ? '<div class="req-price">Prijs op aanvraag<small>Je betaalt pas na onze bevestiging</small></div>' : ''}
           <div class="err-msg" aria-live="assertive"></div>
           <div class="buy">
             <div class="qty"><button type="button" data-q="-1" aria-label="Minder">−</button><input type="number" min="1" max="${p.max_qty}" value="${st.qty}" aria-label="Aantal"><button type="button" data-q="1" aria-label="Meer">+</button></div>
@@ -383,6 +389,8 @@
     const draw = (quote) => {
       const c = cart();
       const settings = (CATALOG_RESOLVED && CATALOG_RESOLVED.settings) || {};
+      const prodOf = (slug) => CATALOG_RESOLVED && CATALOG_RESOLVED.products.find((x) => x.slug === slug);
+      const HIDE_PRICES = quote && typeof quote.price_request === 'boolean' ? quote.price_request : NP_ALL || c.some((l) => reqP(prodOf(l.slug)));
       const sub = quote ? quote.totals.total_incl - quote.totals.shipping_incl : c.reduce((s, l) => s + l.unit_incl * l.qty, 0);
       const free = settings.free_shipping_from;
       el.innerHTML = `<button class="x-btn" aria-label="Sluiten">×</button>
@@ -391,12 +399,12 @@
             <img src="${esc(img(l.image))}" alt=""${l.proof ? ' class="proof"' : ''}>
             <div><h4>${esc(l.title)}</h4><div class="s">${esc(lineSummary(l))}</div>
               <div style="margin-top:6px"><button class="link-btn edit">Aanpassen</button> &nbsp; <button class="link-btn del">Verwijderen</button></div></div>
-            <div class="r">${HIDE_PRICES ? '' : `<strong>${eur(l.unit_incl * l.qty)}</strong>`}
+            <div class="r">${reqP(prodOf(l.slug)) ? '<small class="muted">op aanvraag</small>' : `<strong>${eur(l.unit_incl * l.qty)}</strong>`}
               <div class="qty"><button data-d="-1" aria-label="Minder">−</button><input value="${l.qty}" aria-label="Aantal" inputmode="numeric"><button data-d="1" aria-label="Meer">+</button></div></div>
           </div>`).join('') : '<p class="empty" style="padding:40px 0">Je winkelmand is nog leeg.<br><br><a class="btn secondary" href="index.html#producten">Naar de webshop</a></p>'}</div>
         ${c.length ? `<div class="cart-foot">
           ${free && !HIDE_PRICES ? `<div class="ship-bar">${sub >= free ? '✓ Je bestelling wordt gratis verzonden' : `Nog ${eur(free - sub)} tot gratis verzending`}<div class="track"><i style="width:${Math.min(100, (sub / free) * 100)}%"></i></div></div>` : ''}
-          ${HIDE_PRICES ? '<p class="muted small">We bekijken je aanvraag en mailen je de prijs. Je betaalt pas na onze bevestiging.</p>' : `<div class="sum-row"><span>Subtotaal</span><strong>${eur(sub)}</strong></div>`}
+          ${HIDE_PRICES ? `<p class="muted small">${NP_ALL || c.every((l) => reqP(prodOf(l.slug))) ? '' : 'Er zit een artikel met prijs op aanvraag in je mand, daarom wordt dit een aanvraag. '}We bekijken je aanvraag en mailen je de prijs. Je betaalt pas na onze bevestiging.</p>` : `<div class="sum-row"><span>Subtotaal</span><strong>${eur(sub)}</strong></div>`}
           ${quote && quote.error ? `<div class="err-msg">${esc(quote.error)}</div>` : ''}
           <a class="btn pay-btn" href="afrekenen.html">${HIDE_PRICES ? 'Aanvraag versturen' : 'Afrekenen'}</a>
           <p class="muted small" style="text-align:center">Verzendkosten en afhalen kies je bij het afrekenen.</p>
@@ -440,11 +448,11 @@
   /* ---------- productkaarten ---------- */
   function cardHtml(p) {
     const from = p.variants.some((v) => v.values.some((x) => x.extra)) || p.fields.some((f) => f.extra && f.required);
-    return `<button class="p-card${p.sold_out ? ' sold' : ''}" data-slug="${esc(p.slug)}" aria-label="${esc(p.title)}${HIDE_PRICES ? '' : ', ' + eur(p.price)}">
+    return `<button class="p-card${p.sold_out ? ' sold' : ''}" data-slug="${esc(p.slug)}" aria-label="${esc(p.title)}${reqP(p) ? '' : ', ' + eur(p.price)}">
       <div class="ph"><img loading="lazy" src="${esc(img(p.images[0]))}" alt=""></div>
       ${p.sold_out ? '<span class="tag">Uitverkocht</span>' : p.designer ? '<span class="tag">✦ Ontwerp zelf</span>' : p.fields.length ? '<span class="tag">Personaliseerbaar</span>' : ''}
       <div class="body"><span class="cat">${esc(p.category)}</span><h3>${esc(p.title)}</h3><p>${esc(p.short)}</p>
-        <div class="foot"><span class="price">${HIDE_PRICES ? '<small>Prijs op aanvraag</small>' : `${from ? '<small>vanaf</small>' : ''}${eur(p.price)}`}</span><span class="go">${p.designer ? 'Ontwerp →' : p.fields.length ? 'Personaliseer →' : 'Bekijk →'}</span></div></div></button>`;
+        <div class="foot"><span class="price">${reqP(p) ? '<small>Prijs op aanvraag</small>' : `${from ? '<small>vanaf</small>' : ''}${eur(p.price)}`}</span><span class="go">${p.designer ? 'Ontwerp →' : p.fields.length ? 'Personaliseer →' : 'Bekijk →'}</span></div></div></button>`;
   }
 
   /* ---------- opstart ---------- */
@@ -457,5 +465,5 @@
   renderBadge();
   const y = document.getElementById('year'); if (y) y.textContent = new Date().getFullYear();
 
-  window.APShop = { hidePrices: HIDE_PRICES, get demo() { return DEMO; }, API, api, catalog, cart, setCart, toItem, openProduct, openCart, cardHtml, esc, eur, img, toast, token, lineSummary, store, TOKEN_KEY, CART_KEY };
+  window.APShop = { get hidePrices() { return NP_ALL || NP_CART; }, setNoPrices, reqP, get demo() { return DEMO; }, API, api, catalog, cart, setCart, toItem, openProduct, openCart, cardHtml, esc, eur, img, toast, token, lineSummary, store, TOKEN_KEY, CART_KEY };
 })();

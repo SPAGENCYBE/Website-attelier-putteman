@@ -16,7 +16,7 @@
 //   GET  /admin                        beheerpagina (bestellingen + producten)
 //   /api/admin/*?key=ADMIN_KEY         beheer-API
 
-import { getCatalog, saveCatalog, publicCatalog, priceLine } from './catalog.js';
+import { getCatalog, saveCatalog, publicCatalog, priceLine, allPriceRequest } from './catalog.js';
 import { orderTotals, shippingOptions, round2, vatRate, isExempt } from './pricing.js';
 import { getDiscounts, saveDiscounts, resolveDiscount, countUse } from './discounts.js';
 import * as mollie from './mollie.js';
@@ -140,7 +140,8 @@ async function priceCart(env, items, shippingId, code) {
   const sub = round2(lines.reduce((s, l) => s + l.incl, 0));
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' });
   const dr = await resolveDiscount(env, code, sub, today);
-  return { lines, totals: orderTotals(lines, env, shippingId, dr.discount || null), discount_error: dr.error || null, discount: dr.discount || null };
+  const price_request = allPriceRequest(env, cat) || lines.some((l) => { const p = cat.products.find((x) => x.slug === l.slug); return !!(p && p.price_request); });
+  return { lines, totals: orderTotals(lines, env, shippingId, dr.discount || null), discount_error: dr.error || null, discount: dr.discount || null, price_request };
 }
 
 // ---------- route handlers ----------
@@ -176,9 +177,9 @@ async function handleProductImage(env, key) {
 async function handleQuote(req, env) {
   const body = await req.json().catch(() => null);
   try {
-    const { lines, totals, discount_error, discount } = await priceCart(env, body && body.items, body && body.shipping, body && body.discount_code);
+    const { lines, totals, discount_error, discount, price_request } = await priceCart(env, body && body.items, body && body.shipping, body && body.discount_code);
     return json({
-      discount_error,
+      discount_error, price_request,
       lines: lines.map((l) => ({ slug: l.slug, title: l.title, amount: l.amount, unit_incl: l.unit_incl, incl: l.incl, summary: l.summary })),
       totals,
       shipping_options: shippingOptions(env, totals.subtotal_incl - totals.discount_incl, !!(discount && discount.free_shipping)),
@@ -244,7 +245,7 @@ async function handleCheckout(req, env) {
   const mode = paymentMode(env);
 
   // prijs op aanvraag: geen betaling nu, wij bevestigen de prijs en sturen een betaallink
-  if (env.PRICE_REQUEST === '1') {
+  if (priced.price_request) {
     order.status = 'request';
     order.payment = { method: 'request', pay_at_pickup_wanted: body.pay_method === 'at_pickup' };
     order.history[0].status = order.status;
@@ -264,7 +265,20 @@ async function handleCheckout(req, env) {
     await notifyNewPickup(env, order).catch(() => {});
     return json({ order_id: id, checkout_url: thanksUrl });
   }
-  if (mode === 'transfer') {
+  let payment = null;
+  if (mode === 'mollie') {
+    try {
+      payment = await mollie.createPayment(env, {
+        amount: priced.totals.total_incl,
+        description: `${env.SHOP_NAME || 'Atelier Putteman'} bestelling ${id}`,
+        redirectUrl: thanksUrl,
+        webhookUrl: `${env.WORKER_URL}/api/mollie/webhook`,
+        metadata: { orderId: id },
+        email: customer.email,
+      });
+    } catch (e) { console.error('mollie, terugval op overschrijving', e); }
+  }
+  if (mode === 'transfer' || (mode === 'mollie' && !payment)) {
     order.status = 'awaiting_transfer';
     order.payment = { method: 'transfer', iban: env.BANK_IBAN || '', bic: env.BANK_BIC || '', name: env.BANK_NAME || 'CS Group CommV', reference: structuredReference() };
     order.history[0].status = order.status;
@@ -280,14 +294,7 @@ async function handleCheckout(req, env) {
     return json({ order_id: id, checkout_url: thanksUrl });
   }
 
-  const payment = await mollie.createPayment(env, {
-    amount: priced.totals.total_incl,
-    description: `${env.SHOP_NAME || 'Atelier Putteman'} bestelling ${id}`,
-    redirectUrl: thanksUrl,
-    webhookUrl: `${env.WORKER_URL}/api/mollie/webhook`,
-    metadata: { orderId: id },
-    email: customer.email,
-  });
+  if (!payment) throw new Error('Betaling kon niet gestart worden');
   order.payment_id = payment.id;
   await saveOrder(env, order);
   await registerOrder(env, order, d, auth);
@@ -540,7 +547,7 @@ async function handleAdmin(req, env, url, p) {
   if (p === '/api/admin/orders' && req.method === 'GET') return adminOrders(env);
   if (p === '/api/admin/status' && req.method === 'POST') return adminSetStatus(req, env);
   if (p === '/api/admin/quote' && req.method === 'POST') return adminQuote(req, env);
-  if (p === '/api/admin/catalog' && req.method === 'GET') return json(await getCatalog(env));
+  if (p === '/api/admin/catalog' && req.method === 'GET') { const c = await getCatalog(env); return json({ ...c, price_mode: allPriceRequest(env, c) ? 'request' : 'visible' }); }
   if (p === '/api/admin/catalog' && req.method === 'PUT') {
     try { return json({ ok: true, catalog: await saveCatalog(env, await req.json()) }); } catch (e) { return json({ error: e.message }, 400); }
   }
