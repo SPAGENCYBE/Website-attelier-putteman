@@ -29,7 +29,7 @@ input,select,textarea{background:rgba(0,0,0,.25);border:1px solid var(--l);color
 label{font-size:12px;color:var(--m);font-weight:700;display:block;margin:8px 0 4px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
 .plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
-.pcard{cursor:pointer}.pcard img{width:100%;height:140px;object-fit:cover;border-radius:10px;background:#222}
+.pcard{cursor:pointer;position:relative}.pcard.sel{outline:2px solid var(--o)}.pcard .pchk{position:absolute;top:8px;left:8px;width:26px;height:26px;margin:0;accent-color:#ffa239;cursor:pointer;z-index:2}.pcard.off img{opacity:.45}.pbulk{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--bg,#1d1e17);border:1px solid var(--l);border-radius:12px;padding:10px 12px;margin:10px 0}.pbulk input[type=search],.pbulk select{max-width:220px}.pbulk .grow{flex:1}.pcard img{width:100%;height:140px;object-fit:cover;border-radius:10px;background:#222}
 .sub{border:1px dashed var(--l);border-radius:12px;padding:10px;margin:8px 0}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap}.thumbs div{position:relative}.thumbs img{width:90px;height:90px;object-fit:cover;border-radius:8px}
 .thumbs button{position:absolute;top:2px;right:2px;padding:2px 7px;font-size:12px}
@@ -44,7 +44,7 @@ label{font-size:12px;color:var(--m);font-weight:700;display:block;margin:8px 0 4
 <header><h1>${shop}</h1><div class="tabs"><button class="tab on" data-t="orders">Bestellingen</button><button class="tab" data-t="products">Producten</button><button class="tab" data-t="discounts">Kortingscodes</button></div><button class="sec" id="out">Uitloggen</button></header>
 <main><section id="t-orders"><div class="filters" id="ofilter"></div><p class="muted" id="oinfo">Laden…</p><div id="olist"></div></section>
 <section id="t-products" hidden><div class="row"><p class="muted">Klik op een product om het aan te passen. Wijzigingen staan meteen online na "Opslaan".</p><span class="tools"><button class="sec" id="pimp">Importeren uit Excel</button> <button class="sec" id="pexp">Exporteren</button> <button id="padd">+ Nieuw product</button></span></div>
-<p class="muted small" id="ptools">Veel producten tegelijk? Vul het <a href="#" id="pvb" style="color:var(--o)">voorbeeldbestand</a> in (Excel), en laad het op met "Importeren". Bestaande producten met dezelfde titel of code worden bijgewerkt, bv. om prijzen te wijzigen. <input type="file" id="pimpfile" accept=".xlsx,.csv,text/csv" hidden><span id="pimpmsg"></span></p><div class="plist" id="plist"></div><div id="pedit"></div></section>
+<p class="muted small" id="ptools">Veel producten tegelijk? Vul het <a href="#" id="pvb" style="color:var(--o)">voorbeeldbestand</a> in (Excel), en laad het op met "Importeren". Bestaande producten met dezelfde titel of code worden bijgewerkt, bv. om prijzen te wijzigen. <input type="file" id="pimpfile" accept=".xlsx,.csv,text/csv" hidden><span id="pimpmsg"></span></p><div class="pbulk" id="pbulk"><input type="search" id="pq" placeholder="Zoek product…"><select id="pf"><option value="">Alle producten</option><option value="on">Zichtbaar</option><option value="off">Verborgen</option></select><select id="pcat"><option value="">Alle categorieën</option></select><span class="grow"></span><b id="pselc">0 geselecteerd</b><button class="sec" id="pselall">Alles selecteren</button><button class="sec" id="pon" disabled>Zichtbaar maken</button><button class="sec" id="poff" disabled>Verbergen</button><button class="del" id="prm" disabled>Verwijderen</button><button class="sec" id="pclr" disabled>Selectie wissen</button><span id="pbmsg"></span></div><div class="plist" id="plist"></div><div id="pedit"></div></section>
 <section id="t-discounts" hidden><div class="row"><p class="muted">Klanten vullen de code in bij het afrekenen. De korting wordt op de server berekend en staat op de factuur.</p><span><button class="sec" id="dadd">+ Nieuwe code</button> <button id="dsave">Opslaan</button></span></div><p id="dmsg"></p><div id="dlist"></div></section></main>
 </div>
 <script>
@@ -99,11 +99,27 @@ document.addEventListener('click',async e=>{
 let CAT=null,cur=null;
 const img=u=>/^assets\\//.test(u)?'${String((env && (env.ASSET_BASE || env.SITE_URL)) || '').replace(/'/g, '')}/'+u:u;
 async function loadProducts(){CAT=await api('/api/admin/catalog');renderPlist();}
-function renderPlist(){$('#plist').innerHTML=CAT.products.map((p,i)=>'<div class="card pcard" data-i="'+i+'">'+(p.images[0]?'<img src="'+esc(img(p.images[0]))+'">':'')+'<div class="row"><b>'+esc(p.title)+'</b>'+(p.active?'':'<span class="badge">verborgen</span>')+'</div><div class="muted">'+esc(p.category)+' · '+eur(p.price)+(p.stock!==null?' · voorraad '+p.stock:'')+'</div></div>').join('');
-  document.querySelectorAll('.pcard').forEach(c=>c.onclick=()=>edit(+c.dataset.i));}
+const PSEL=new Set();
+function pVisible(){const q=($('#pq').value||'').toLowerCase().trim(),f=$('#pf').value,c=$('#pcat').value;return CAT.products.map((p,i)=>i).filter(i=>{const p=CAT.products[i];return(!q||(p.title+' '+p.category+' '+p.slug).toLowerCase().includes(q))&&(!f||(f==='on')===!!p.active)&&(!c||p.category===c);});}
+function pBar(){const n=PSEL.size;$('#pselc').textContent=n+' geselecteerd';['pon','poff','prm','pclr'].forEach(id=>$('#'+id).disabled=!n);const vis=pVisible();$('#pselall').textContent=vis.length&&vis.every(i=>PSEL.has(CAT.products[i].slug))?'Niets selecteren':'Alles selecteren ('+vis.length+')';}
+function renderPlist(){const cs=$('#pcat'),cv=cs.value;cs.innerHTML='<option value="">Alle categorieën</option>'+[...new Set(CAT.products.map(p=>p.category))].map(c=>'<option'+(c===cv?' selected':'')+'>'+esc(c)+'</option>').join('');
+  for(const sl of [...PSEL])if(!CAT.products.some(p=>p.slug===sl))PSEL.delete(sl);
+  const vis=pVisible();
+  $('#plist').innerHTML=vis.length?vis.map(i=>{const p=CAT.products[i],on=PSEL.has(p.slug);return '<div class="card pcard'+(on?' sel':'')+(p.active?'':' off')+'" data-i="'+i+'"><input type="checkbox" class="pchk" title="Selecteren"'+(on?' checked':'')+'>'+(p.images[0]?'<img src="'+esc(img(p.images[0]))+'">':'')+'<div class="row"><b>'+esc(p.title)+'</b>'+(p.active?'':'<span class="badge">verborgen</span>')+'</div><div class="muted">'+esc(p.category)+' · '+eur(p.price)+(p.stock!==null?' · voorraad '+p.stock:'')+'</div></div>';}).join(''):'<p class="muted">Geen producten gevonden.</p>';
+  document.querySelectorAll('.pcard').forEach(c=>{const i=+c.dataset.i,ch=c.querySelector('.pchk');
+    ch.onclick=e=>{e.stopPropagation();const sl=CAT.products[i].slug;ch.checked?PSEL.add(sl):PSEL.delete(sl);c.classList.toggle('sel',ch.checked);pBar();};
+    c.onclick=e=>{if(e.shiftKey||e.ctrlKey||e.metaKey){ch.click();return;}edit(i);};});
+  pBar();}
+$('#pq').oninput=renderPlist;$('#pf').onchange=$('#pcat').onchange=renderPlist;
+$('#pselall').onclick=()=>{const vis=pVisible().map(i=>CAT.products[i].slug);if(vis.length&&vis.every(s=>PSEL.has(s)))vis.forEach(s=>PSEL.delete(s));else vis.forEach(s=>PSEL.add(s));renderPlist();};
+$('#pclr').onclick=()=>{PSEL.clear();renderPlist();};
+async function pBulk(fn,msg){const before=JSON.stringify(CAT);fn();try{const r=await api('/api/admin/catalog',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(CAT)});CAT=r.catalog;PSEL.clear();renderPlist();$('#pbmsg').innerHTML='<span class="ok">'+msg+' ✓</span>';setTimeout(()=>{$('#pbmsg').innerHTML='';},4000);}catch(e){CAT=JSON.parse(before);renderPlist();$('#pbmsg').innerHTML='<span class="err">'+esc(e.message)+'</span>';}}
+$('#pon').onclick=()=>{const n=PSEL.size;pBulk(()=>CAT.products.forEach(p=>{if(PSEL.has(p.slug))p.active=true;}),n+' product(en) zichtbaar gemaakt');};
+$('#poff').onclick=()=>{const n=PSEL.size;pBulk(()=>CAT.products.forEach(p=>{if(PSEL.has(p.slug))p.active=false;}),n+' product(en) verborgen');};
+$('#prm').onclick=()=>{const n=PSEL.size,names=CAT.products.filter(p=>PSEL.has(p.slug)).map(p=>'• '+p.title);if(!confirm(n+' product(en) definitief verwijderen?\\n\\n'+names.slice(0,15).join('\\n')+(names.length>15?'\\n… en '+(names.length-15)+' meer':'')+'\\n\\nTip: "Verbergen" kan je later terugdraaien, verwijderen niet.'))return;pBulk(()=>{CAT.products=CAT.products.filter(p=>!PSEL.has(p.slug));},n+' product(en) verwijderd');};
 $('#padd').onclick=()=>{CAT.products.push({slug:'nieuw-product-'+Date.now().toString(36),title:'Nieuw product',category:CAT.categories[0]||'',short:'',description:'',price:10,images:[],active:false,stock:null,lead_time:'3 à 5 werkdagen',max_qty:50,variants:[],fields:[]});edit(CAT.products.length-1);};
 function edit(i){cur=i;const p=CAT.products[i];
-  $('#plist').hidden=true;$('#padd').hidden=true;$('#ptools').hidden=true;
+  $('#plist').hidden=true;$('#padd').hidden=true;$('#ptools').hidden=true;$('#pbulk').hidden=true;
   $('#pedit').innerHTML='<div class="card"><div class="row"><h2 style="margin:0">'+esc(p.title)+'</h2><span><button class="sec" id="pback">← Terug</button> <button class="sec" id="pdup">Dupliceren</button> <button id="psave">Opslaan</button></span></div>'
   +'<div class="grid"><div><label>Titel</label><input data-k="title" value="'+esc(p.title)+'"></div><div><label>Korte naam (in de link)</label><input data-k="slug" value="'+esc(p.slug)+'"></div>'
   +'<div><label>Categorie</label><input data-k="category" list="cats" value="'+esc(p.category)+'"><datalist id="cats">'+CAT.categories.map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist></div>'
@@ -133,7 +149,7 @@ function edit(i){cur=i;const p=CAT.products[i];
   $('#pedit').querySelectorAll('[data-rmf]').forEach(b=>b.onclick=()=>{P().fields.splice(+b.dataset.rmf,1);edit(cur);});
   $('#addv').onclick=()=>{P().variants.push({name:'Kleur',values:[]});edit(cur);};
   $('#addf').onclick=()=>{P().fields.push({id:'veld'+(P().fields.length+1),label:'Tekst',type:'text',required:false,max:40,extra:0,help:''});edit(cur);};
-  $('#pback').onclick=async()=>{await loadProducts();$('#pedit').innerHTML='';$('#plist').hidden=false;$('#padd').hidden=false;$('#ptools').hidden=false;};
+  $('#pback').onclick=async()=>{await loadProducts();$('#pedit').innerHTML='';$('#plist').hidden=false;$('#padd').hidden=false;$('#ptools').hidden=false;$('#pbulk').hidden=false;};
   $('#pdel').onclick=()=>{if(!confirm('Product "'+P().title+'" verwijderen?'))return;CAT.products.splice(cur,1);save(true);};
   $('#pdesign').oninput=()=>{const v=$('#pdesign').value.trim();try{P().designer=v?JSON.parse(v):null;$('#pdesign').style.borderColor='';}catch{$('#pdesign').style.borderColor='#ff8080';}};
   $('#psave').onclick=$('#psave2').onclick=()=>save(false);
@@ -143,7 +159,7 @@ function edit(i){cur=i;const p=CAT.products[i];
   $('#pedit').querySelectorAll('[data-main]').forEach(b=>b.onclick=()=>{const j=+b.dataset.main;const [u]=P().images.splice(j,1);P().images.unshift(u);edit(cur);});
   $('#pdup').onclick=()=>{edit(dupProduct(cur));$('#pmsg').innerHTML='<span class="ok">Kopie gemaakt (nog verborgen). Pas aan en klik op Opslaan.</span>';};
 }
-async function save(back){try{const r=await api('/api/admin/catalog',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(CAT)});CAT=r.catalog;if(back){$('#pedit').innerHTML='';$('#plist').hidden=false;$('#padd').hidden=false;$('#ptools').hidden=false;renderPlist();}else{$('#pmsg').innerHTML='<span class="ok">Opgeslagen ✓</span>';}}catch(e){$('#pmsg')?($('#pmsg').innerHTML='<span class="err">'+esc(e.message)+'</span>'):alert(e.message);}}
+async function save(back){try{const r=await api('/api/admin/catalog',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(CAT)});CAT=r.catalog;if(back){$('#pedit').innerHTML='';$('#plist').hidden=false;$('#padd').hidden=false;$('#ptools').hidden=false;$('#pbulk').hidden=false;renderPlist();}else{$('#pmsg').innerHTML='<span class="ok">Opgeslagen ✓</span>';}}catch(e){$('#pmsg')?($('#pmsg').innerHTML='<span class="err">'+esc(e.message)+'</span>'):alert(e.message);}}
 ${ADMIN_EXTRA}
 function start(){$('#login').hidden=true;$('#app').hidden=false;loadOrders();}
 if(KEY)api('/api/admin/orders').then(start).catch(logout);else logout();
