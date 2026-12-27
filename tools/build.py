@@ -96,6 +96,9 @@ def page(name, title, desc, active, body, script="", robots="index, follow"):
     html += f'  <script src="assets/js/demo-catalog.js?v={ASSET_V}"></script>\n  <script src="assets/js/designer.js?v={ASSET_V}"></script>\n  <script src="assets/js/shop.js?v={ASSET_V}"></script>\n'
     if script:
         html += f"  <script>\n{script}\n  </script>\n"
+    tok = CFG.get("cf_analytics_token")
+    if tok:
+        html += f"""  <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{{"token": "{tok}"}}'></script>\n"""
     html += "</body>\n</html>\n"
     (ROOT / name).write_text(html, encoding="utf-8")
 
@@ -696,6 +699,7 @@ page("privacyverklaring.html", "Privacyverklaring | Atelier Putteman", "Hoe Atel
 
       <h2>5. Cookies en lokale opslag</h2>
       <p>De website gebruikt geen tracking- of advertentiecookies. Je browser bewaart lokaal je winkelmand, je laatst ingevulde gegevens en (als je inlogt) een inlogsleutel, zodat de webshop werkt. Die blijven op je eigen toestel. Lettertypes worden vanaf onze eigen website geladen, niet via externe diensten.</p>
+      <p>Om te weten hoeveel mensen de webshop bezoeken, gebruiken we Cloudflare Web Analytics. Dat telt anoniem paginabezoeken, zonder cookies en zonder je als persoon te volgen.</p>
 
       <h2>6. Jouw rechten</h2>
       <p>Je kan je gegevens inkijken, laten verbeteren of laten verwijderen, je verzetten tegen een verwerking of je gegevens opvragen in een leesbaar formaat. Mail hiervoor naar <a href="mailto:info@atelier-putteman.be">info@atelier-putteman.be</a>. Ben je niet tevreden over hoe we met je gegevens omgaan, dan kan je klacht indienen bij de Gegevensbeschermingsautoriteit (gegevensbeschermingsautoriteit.be).</p>
