@@ -177,7 +177,7 @@ page("index.html",
         <ol class="steps">
           <li><b>Kies je artikel</b><span>T-shirt, hoodie of mok, in de kleur en maat die je wil.</span></li>
           <li><b>Ontwerp het zelf</b><span>Typ je tekst, kies een lettertype en kleur, laad je logo of foto op en sleep alles op zijn plaats. Je ziet het meteen, van elke kant.</span></li>
-          <li><b>Betaal veilig</b><span>Via overschrijving: je krijgt de gegevens meteen na je bestelling.</span></li>
+          <li><b>Betaal veilig</b><span>Met Bancontact, Payconiq, kredietkaart of je bankapp.</span></li>
           <li><b>Wij maken het</b><span>We kijken je ontwerp na, maken je artikel met zorg en versturen het. Of je haalt het af in Wieze.</span></li>
         </ol>
       </div>
@@ -288,7 +288,7 @@ page("afrekenen.html", "Afrekenen | Atelier Putteman", "Rond je bestelling bij A
      '''  <main class="page-wrap">
     <div class="container">
       <h1>Afrekenen<span class="accent">.</span></h1>
-      <p class="lead">Nog even je gegevens, daarna krijg je de gegevens voor je overschrijving.</p>
+      <p class="lead">Nog even je gegevens, dan betaal je veilig via Mollie.</p>
       <div id="empty" class="panel" hidden><p>Je winkelmand is leeg.</p><p style="margin-top:14px"><a class="btn" href="index.html#producten">Naar de webshop</a></p></div>
       <form class="co-grid" id="co" novalidate hidden>
         <div>
@@ -338,7 +338,7 @@ page("afrekenen.html", "Afrekenen | Atelier Putteman", "Rond je bestelling bij A
           <label class="check" style="margin-top:14px" id="saveWrap" hidden><input type="checkbox" id="save_details" checked> Gegevens bewaren in mijn account</label>
           <label class="check" style="margin-top:12px"><input type="checkbox" id="terms"> <span>Ik ga akkoord met de <a href="algemene-voorwaarden.html" target="_blank">algemene voorwaarden</a> en weet dat gepersonaliseerde artikelen niet geruild of teruggestuurd kunnen worden.</span></label>
           <div class="err-msg" id="err" style="margin-top:12px" aria-live="assertive"></div>
-          <button class="btn pay-btn" id="pay" type="submit">Bestelling plaatsen</button>
+          <button class="btn pay-btn" id="pay" type="submit">Betalen</button>
           <div class="pay-logos"><span>Bancontact</span><span>Payconiq</span><span>Visa / Mastercard</span><span>Apple Pay</span><span>Google Pay</span></div>
         </aside>
       </form>
@@ -389,7 +389,7 @@ page("afrekenen.html", "Afrekenen | Atelier Putteman", "Rond je bestelling bij A
         $('#shipLabel').textContent = t.shipping_label;
         $('#ship').textContent = t.shipping_incl ? S.eur(t.shipping_incl) : 'gratis';
         $('#tot').textContent = S.eur(t.total_incl);
-        $('#pay').textContent = S.hidePrices ? 'Bestelaanvraag versturen' : `Bestelling plaatsen · ${S.eur(t.total_incl)}`;
+        $('#pay').textContent = S.hidePrices ? 'Bestelaanvraag versturen' : `Betalen · ${S.eur(t.total_incl)}`;
         $('#vatNote').textContent = t.vat_exempt ? 'Bijzondere vrijstellingsregeling kleine ondernemingen: er wordt geen btw aangerekend.' : `Inclusief ${S.eur(t.vat)} btw.`;
         $('#shipOpts').innerHTML = quote.shipping_options.map((o) => `<label class="radio-card"><input type="radio" name="ship" value="${o.id}" ${o.id === t.shipping_id ? 'checked' : ''}><span><b>${S.esc(o.label)}</b>${/^pickup/.test(o.id) ? '<br><small class="muted">We laten je weten wanneer je bestelling klaarligt.</small>' : ''}</span><b>${S.hidePrices ? '' : o.incl ? S.eur(o.incl) : 'gratis'}</b></label>`).join('');
         document.querySelectorAll('input[name=ship]').forEach((r) => (r.onchange = () => { shipping = r.value; S.store.set('ap-ship', shipping); load(); }));
