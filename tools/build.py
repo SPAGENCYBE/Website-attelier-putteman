@@ -57,7 +57,7 @@ def head(title, desc, robots="index, follow", canonical=None):
 </head>
 <body>
   <div class="grain"></div>
-  <div class="topbar">Ontwerp het zelf • Gratis verzending vanaf € 60 • Afhalen in Wieze</div>
+  <div class="topbar">Ontwerp het zelf • Gratis verzending vanaf € 60 • Afhalen in Wieze</div>{promo_js()}
 '''
 
 def header(active=""):
@@ -90,6 +90,14 @@ FOOTER = '''  <footer>
     </div>
   </footer>
 '''
+
+def promo_js():
+    p = CFG.get("promo") or {}
+    if not p.get("text") or not p.get("until"):
+        return ""
+    import json as _j
+    return ("<script>(function(){var u=%s,t=%s,d=new Date(),k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');"
+            "if(k<=u){var b=document.querySelector('.topbar');if(b){b.textContent=t;b.classList.add('promo');}}})();</script>") % (_j.dumps(p["until"]), _j.dumps(p["text"]))
 
 def page(name, title, desc, active, body, script="", robots="index, follow"):
     html = head(title, desc, robots, name if robots.startswith("index") else None) + header(active) + body + FOOTER
