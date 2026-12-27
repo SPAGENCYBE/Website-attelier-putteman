@@ -339,7 +339,7 @@ page("afrekenen.html", "Afrekenen | Atelier Putteman", "Rond je bestelling bij A
           <label class="check" style="margin-top:12px"><input type="checkbox" id="terms"> <span>Ik ga akkoord met de <a href="algemene-voorwaarden.html" target="_blank">algemene voorwaarden</a> en weet dat gepersonaliseerde artikelen niet geruild of teruggestuurd kunnen worden.</span></label>
           <div class="err-msg" id="err" style="margin-top:12px" aria-live="assertive"></div>
           <button class="btn pay-btn" id="pay" type="submit">Bestelling plaatsen</button>
-          <div class="pay-logos"><span>Betalen via overschrijving</span></div>
+          <div class="pay-logos"><span>Bancontact</span><span>Payconiq</span><span>Visa / Mastercard</span><span>Apple Pay</span><span>Google Pay</span></div>
         </aside>
       </form>
     </div>

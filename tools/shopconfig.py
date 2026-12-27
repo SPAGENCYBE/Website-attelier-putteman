@@ -101,7 +101,7 @@ TRANSFER_TEXTS = {
     "<p>Veilig online via Mollie: Bancontact, Payconiq, Visa, Mastercard en de apps van KBC en Belfius.</p>": "<p>Via overschrijving. Na je bestelling zie je meteen het rekeningnummer en de gestructureerde mededeling, en je krijgt ze ook per mail. We starten zodra je betaling binnen is.</p>",
     "dan betaal je veilig via Mollie.": "daarna krijg je de gegevens voor je overschrijving.",
     '<button class="btn pay-btn" id="pay" type="submit">Betalen</button>': '<button class="btn pay-btn" id="pay" type="submit">Bestelling plaatsen</button>',
-    '<div class="pay-logos"><span>Bancontact</span><span>Payconiq</span><span>Visa / Mastercard</span><span>KBC / Belfius</span></div>': '<div class="pay-logos"><span>Betalen via overschrijving</span></div>',
+    '<div class="pay-logos"><span>Bancontact</span><span>Payconiq</span><span>Visa / Mastercard</span><span>Apple Pay</span><span>Google Pay</span></div>': '<div class="pay-logos"><span>Betalen via overschrijving</span></div>',
     "`Betalen · ${S.eur(t.total_incl)}`": "`Bestelling plaatsen · ${S.eur(t.total_incl)}`",
 }
 
